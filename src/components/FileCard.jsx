@@ -33,13 +33,13 @@ export default function FileCard({ item, onRemove }) {
 
   return (
     <>
-      <div className="bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-all hover:border-surface-300 dark:hover:border-surface-700 shadow-subtle animate-fade-in">
+      <div className="bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 transition-all hover:border-surface-300 dark:hover:border-surface-700 shadow-subtle animate-fade-in">
         
         {/* Left: Thumbnail & Info */}
-        <div className="flex items-center gap-3.5 min-w-0">
+        <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
           <div 
             onClick={() => item.status === 'success' && setShowComparison(true)}
-            className={`relative w-14 h-14 rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 overflow-hidden flex-shrink-0 flex items-center justify-center ${
+            className={`relative w-12 h-12 sm:w-14 sm:h-14 rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 overflow-hidden flex-shrink-0 flex items-center justify-center ${
               item.status === 'success' ? 'cursor-pointer group hover:ring-2 hover:ring-brand-500' : ''
             }`}
             title={item.status === 'success' ? 'Click to preview quality & compare' : ''}
@@ -53,7 +53,7 @@ export default function FileCard({ item, onRemove }) {
                 className="w-full h-full object-cover"
               />
             ) : (
-              <ImageIcon className="w-6 h-6 text-surface-400" />
+              <ImageIcon className="w-5 h-5 sm:w-6 sm:h-6 text-surface-400" />
             )}
             {item.status === 'success' && (
               <div className="absolute inset-0 bg-surface-900/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -68,22 +68,22 @@ export default function FileCard({ item, onRemove }) {
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h4 className="font-semibold text-base text-surface-900 dark:text-white truncate" title={item.name}>
+            <div className="flex items-center gap-2 min-w-0">
+              <h4 className="font-semibold text-sm sm:text-base text-surface-900 dark:text-white truncate min-w-0" title={item.name}>
                 {item.name}
               </h4>
               {item.outputFormat && (
-                <span className="bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 text-xs uppercase font-bold px-2 py-0.5 rounded border border-surface-200 dark:border-surface-700">
+                <span className="flex-shrink-0 bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 text-[10px] sm:text-xs uppercase font-bold px-1.5 sm:px-2 py-0.5 rounded border border-surface-200 dark:border-surface-700">
                   {item.outputFormat}
                 </span>
               )}
             </div>
 
-            <div className="flex items-center gap-2.5 mt-1 text-xs sm:text-sm text-surface-500 dark:text-surface-400">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-xs sm:text-sm text-surface-500 dark:text-surface-400">
               <span>Original: <strong className="text-surface-700 dark:text-surface-300 font-semibold">{formatBytes(item.originalSize)}</strong></span>
               {item.width && item.height && (
                 <>
-                  <span>•</span>
+                  <span className="hidden sm:inline">•</span>
                   <span className="font-medium">{item.width}×{item.height}px</span>
                 </>
               )}
@@ -91,8 +91,8 @@ export default function FileCard({ item, onRemove }) {
           </div>
         </div>
 
-        {/* Middle: Compression Result Status */}
-        <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6 border-t sm:border-t-0 pt-3 sm:pt-0 border-surface-100 dark:border-surface-800">
+        {/* Middle & Right: Compression Result Status + Actions */}
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-end gap-3 sm:gap-5 border-t sm:border-t-0 pt-3 sm:pt-0 border-surface-100 dark:border-surface-800">
           
           {item.status === 'processing' && (
             <div className="flex items-center gap-2 text-xs sm:text-sm font-semibold text-brand-600 dark:text-brand-400">
@@ -103,16 +103,16 @@ export default function FileCard({ item, onRemove }) {
 
           {item.status === 'success' && (
             <div className="flex flex-col items-start sm:items-end">
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold text-surface-900 dark:text-white">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-sm font-bold text-surface-900 dark:text-white tabular-nums">
                   {formatBytes(item.compressedSize)}
                 </span>
-                <span className="bg-success-50 dark:bg-emerald-950/40 text-success-600 dark:text-success border border-success/20 dark:border-emerald-800/40 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1">
+                <span className="bg-success-50 dark:bg-emerald-950/40 text-success-600 dark:text-success border border-success/20 dark:border-emerald-800/40 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 whitespace-nowrap">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   {item.savedPercent}% saved
                 </span>
               </div>
-              <span className="text-xs text-surface-500 dark:text-surface-400 mt-0.5 font-medium">
+              <span className="text-xs text-surface-500 dark:text-surface-400 mt-0.5 font-medium tabular-nums">
                 Saved {formatBytes(item.savedBytes)} (Quality: {item.qualityUsed}%)
               </span>
             </div>
@@ -144,12 +144,12 @@ export default function FileCard({ item, onRemove }) {
           )}
 
           {/* Action Buttons */}
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 w-full sm:w-auto">
             {item.status === 'success' && (
               <>
                 <button
                   onClick={() => setShowComparison(true)}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-800 dark:text-surface-200 rounded-xl font-semibold text-xs sm:text-sm transition-colors border border-surface-200 dark:border-surface-700 shadow-subtle"
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-3 py-2.5 sm:py-2 bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-800 dark:text-surface-200 rounded-xl font-semibold text-xs sm:text-sm transition-colors border border-surface-200 dark:border-surface-700 shadow-subtle"
                   title="Compare original & compressed quality"
                 >
                   <Eye className="w-4 h-4 text-brand-600 dark:text-brand-400" />
@@ -158,7 +158,7 @@ export default function FileCard({ item, onRemove }) {
 
                 <button
                   onClick={handleSingleDownload}
-                  className="flex items-center gap-1.5 px-4 py-2 bg-brand-600 text-white rounded-xl font-semibold text-xs sm:text-sm hover:bg-brand-700 transition-colors shadow-subtle"
+                  className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 px-4 py-2.5 sm:py-2 bg-brand-600 text-white rounded-xl font-semibold text-xs sm:text-sm hover:bg-brand-700 transition-colors shadow-subtle"
                   title="Download Compressed Image"
                 >
                   <Download className="w-4 h-4" />
@@ -169,7 +169,7 @@ export default function FileCard({ item, onRemove }) {
 
             <button
               onClick={() => onRemove(item.id)}
-              className="p-2 text-surface-400 dark:text-surface-500 hover:text-danger hover:bg-danger-50 dark:hover:bg-danger-950/40 rounded-lg transition-colors"
+              className="ml-auto sm:ml-0 p-2.5 sm:p-2 text-surface-400 dark:text-surface-500 hover:text-danger hover:bg-danger-50 dark:hover:bg-danger-950/40 rounded-lg transition-colors flex-shrink-0"
               title="Remove File"
               aria-label="Remove image"
             >

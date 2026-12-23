@@ -51,16 +51,16 @@ const faqJsonLd = {
   <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
 
   <!-- Hero Section with ZIP Compressor Tool -->
-  <section class="relative pt-10 pb-16 md:pt-14 md:pb-24 border-b border-surface-200 dark:border-surface-800 bg-grid-pattern transition-colors duration-150">
+  <section class="relative pt-8 pb-12 sm:pt-10 sm:pb-16 md:pt-14 md:pb-24 border-b border-surface-200 dark:border-surface-800 bg-grid-pattern transition-colors duration-150">
     <div class="absolute inset-0 bg-gradient-to-b from-white via-white/80 to-white dark:from-[#0b0f19] dark:via-[#0b0f19]/80 dark:to-[#0b0f19] pointer-events-none"></div>
 
     <div class="relative max-w-6xl mx-auto px-4 sm:px-6">
-      <div class="max-w-3xl mx-auto text-center flex flex-col items-center gap-4 mb-8 sm:mb-12">
+      <div class="max-w-3xl mx-auto text-center flex flex-col items-center gap-3 sm:gap-4 mb-6 sm:mb-12">
         <h1 class="text-3xl sm:text-5xl md:text-6xl font-bold tracking-tight text-surface-900 dark:text-white leading-[1.1]">
           Compress ZIP File Online Free
         </h1>
 
-        <p class="text-base sm:text-lg text-surface-500 dark:text-surface-400 font-normal leading-relaxed max-w-2xl">
+        <p class="text-base sm:text-lg text-surface-500 dark:text-surface-400 font-normal leading-relaxed max-w-2xl hidden sm:block">
           Shrink existing ZIP archives or bundle new files directly in your browser. Optimize embedded images, convert photos to WebP, or apply lossless DEFLATE level 9 to text and code—100% private with zero server uploads.
         </p>
       </div>
@@ -72,11 +72,11 @@ const faqJsonLd = {
   </section>
 
   <!-- How It Works / Deep Dive Section -->
-  <section class="py-16 sm:py-20 border-b border-surface-200 dark:border-surface-800 bg-white dark:bg-[#0b0f19] transition-colors">
+  <section class="py-12 sm:py-20 border-b border-surface-200 dark:border-surface-800 bg-white dark:bg-[#0b0f19] transition-colors">
     <div class="max-w-5xl mx-auto px-4 sm:px-6">
-      <div class="text-center max-w-3xl mx-auto mb-12">
+      <div class="text-center max-w-3xl mx-auto mb-8 sm:mb-12">
         <span class="text-xs font-bold text-brand-600 dark:text-brand-400 tracking-wider uppercase">Compression Modes</span>
-        <h2 class="text-2xl sm:text-3xl font-extrabold text-surface-900 dark:text-white tracking-tight mt-1.5">
+        <h2 class="text-xl sm:text-3xl font-extrabold text-surface-900 dark:text-white tracking-tight mt-1.5">
           Three Ways to Make a ZIP Archive Smaller
         </h2>
         <p class="text-sm sm:text-base text-surface-500 dark:text-surface-400 mt-2">
@@ -84,67 +84,67 @@ const faqJsonLd = {
         </p>
       </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div class="p-6 rounded-2xl bg-surface-50 dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-subtle">
-          <div class="w-10 h-10 rounded-xl bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300 flex items-center justify-center font-bold text-sm mb-4">
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+        <div class="p-4 sm:p-6 rounded-2xl bg-surface-50 dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-subtle">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300 flex items-center justify-center font-bold text-sm mb-3 sm:mb-4">
             1
           </div>
-          <h3 class="font-bold text-lg text-surface-900 dark:text-white mb-2">Smart Deep Compress</h3>
+          <h3 class="font-bold text-base sm:text-lg text-surface-900 dark:text-white mb-1.5 sm:mb-2">Smart Deep Compress</h3>
           <p class="text-sm text-surface-500 dark:text-surface-400 leading-relaxed">
             Re-encodes large photos inside the archive in a background Web Worker while applying DEFLATE compression to text, code, and data files. Non-image files stay untouched byte-for-byte.
           </p>
         </div>
 
-        <div class="p-6 rounded-2xl bg-surface-50 dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-subtle">
-          <div class="w-10 h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-sm mb-4">
+        <div class="p-4 sm:p-6 rounded-2xl bg-surface-50 dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-subtle">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-sm mb-3 sm:mb-4">
             2
           </div>
-          <h3 class="font-bold text-lg text-surface-900 dark:text-white mb-2">Lossless DEFLATE 9</h3>
+          <h3 class="font-bold text-base sm:text-lg text-surface-900 dark:text-white mb-1.5 sm:mb-2">Lossless DEFLATE 9</h3>
           <p class="text-sm text-surface-500 dark:text-surface-400 leading-relaxed">
             Keeps every file bit-for-bit identical while repackaging compressible text, JSON, CSV, logs, and source code at maximum DEFLATE level 9. Already-compressed media uses fast STORE mode to avoid wasted CPU time.
           </p>
         </div>
 
-        <div class="p-6 rounded-2xl bg-surface-50 dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-subtle">
-          <div class="w-10 h-10 rounded-xl bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-sm mb-4">
+        <div class="p-4 sm:p-6 rounded-2xl bg-surface-50 dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-subtle">
+          <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-sm mb-3 sm:mb-4">
             3
           </div>
-          <h3 class="font-bold text-lg text-surface-900 dark:text-white mb-2">Images to WebP</h3>
+          <h3 class="font-bold text-base sm:text-lg text-surface-900 dark:text-white mb-1.5 sm:mb-2">Images to WebP</h3>
           <p class="text-sm text-surface-500 dark:text-surface-400 leading-relaxed">
             Converts JPG and PNG assets inside the ZIP into WebP to achieve maximum space savings—ideal when packaging website assets, design handoffs, or photo bundles for sharing.
           </p>
         </div>
       </div>
 
-      <div class="mt-10 overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
-        <table class="w-full text-left text-sm">
+      <div class="mt-8 sm:mt-10 overflow-x-auto rounded-xl border border-surface-200 dark:border-surface-800">
+        <table class="w-full text-left text-xs sm:text-sm min-w-[420px]">
           <thead class="bg-surface-50 dark:bg-[#131b2e] text-surface-900 dark:text-white border-b border-surface-200 dark:border-surface-800">
             <tr>
-              <th class="px-4 py-3 font-semibold">File Type Inside ZIP</th>
-              <th class="px-4 py-3 font-semibold">Typical Savings (Standard ZIP)</th>
-              <th class="px-4 py-3 font-semibold">Typical Savings (Smart Deep)</th>
+              <th class="px-3 py-2.5 sm:px-4 sm:py-3 font-semibold">File Type Inside ZIP</th>
+              <th class="px-3 py-2.5 sm:px-4 sm:py-3 font-semibold">Typical Savings (Standard ZIP)</th>
+              <th class="px-3 py-2.5 sm:px-4 sm:py-3 font-semibold">Typical Savings (Smart Deep)</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-surface-100 dark:divide-surface-800 bg-white dark:bg-[#0e1626]/60 text-surface-600 dark:text-surface-300">
             <tr>
-              <td class="px-4 py-3 font-semibold text-surface-900 dark:text-white">Text, HTML, CSS, JS, JSON, CSV, Logs</td>
-              <td class="px-4 py-3">70% – 85%</td>
-              <td class="px-4 py-3">70% – 85%</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3 font-semibold text-surface-900 dark:text-white">Text, HTML, CSS, JS, JSON, CSV, Logs</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3">70% – 85%</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3">70% – 85%</td>
             </tr>
             <tr>
-              <td class="px-4 py-3 font-semibold text-surface-900 dark:text-white">JPG, PNG, WebP Photos</td>
-              <td class="px-4 py-3">0% – 5%</td>
-              <td class="px-4 py-3">40% – 75%</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3 font-semibold text-surface-900 dark:text-white">JPG, PNG, WebP Photos</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3">0% – 5%</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3">40% – 75%</td>
             </tr>
             <tr>
-              <td class="px-4 py-3 font-semibold text-surface-900 dark:text-white">DOCX, XLSX, PPTX</td>
-              <td class="px-4 py-3">5% – 25%</td>
-              <td class="px-4 py-3">5% – 25% (preserved lossless)</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3 font-semibold text-surface-900 dark:text-white">DOCX, XLSX, PPTX</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3">5% – 25%</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3">5% – 25% (preserved lossless)</td>
             </tr>
             <tr>
-              <td class="px-4 py-3 font-semibold text-surface-900 dark:text-white">MP4, MOV, MP3, PDF, ZIP</td>
-              <td class="px-4 py-3">0% – 3%</td>
-              <td class="px-4 py-3">0% – 3% (preserved lossless)</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3 font-semibold text-surface-900 dark:text-white">MP4, MOV, MP3, PDF, ZIP</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3">0% – 3%</td>
+              <td class="px-3 py-2.5 sm:px-4 sm:py-3">0% – 3% (preserved lossless)</td>
             </tr>
           </tbody>
         </table>
@@ -153,25 +153,25 @@ const faqJsonLd = {
   </section>
 
   <!-- FAQ Section -->
-  <section class="py-16 sm:py-24 border-b border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-[#0e1626]/50 transition-colors duration-150">
+  <section class="py-12 sm:py-24 border-b border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-[#0e1626]/50 transition-colors duration-150">
     <div class="max-w-4xl mx-auto px-4 sm:px-6">
-      <div class="text-center mb-12">
+      <div class="text-center mb-8 sm:mb-12">
         <span class="text-xs font-semibold text-brand-600 dark:text-brand-400 tracking-wider uppercase">Frequently Asked Questions</span>
         <h2 class="text-2xl sm:text-4xl font-bold text-surface-900 dark:text-white tracking-tight mt-1.5">
           ZIP Compression Questions Answered
         </h2>
       </div>
 
-      <div class="space-y-4">
+      <div class="space-y-3 sm:space-y-4">
         {zipFaqs.map((f, i) => (
-          <details class="bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 rounded-xl p-6 group [&_summary::-webkit-details-marker]:hidden shadow-subtle cursor-pointer transition-colors" open={i === 0}>
-            <summary class="flex items-center justify-between font-bold text-base sm:text-lg text-surface-900 dark:text-white list-none select-none">
+          <details class="bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 rounded-xl p-4 sm:p-6 group [&_summary::-webkit-details-marker]:hidden shadow-subtle cursor-pointer transition-colors" open={i === 0}>
+            <summary class="flex items-center justify-between gap-3 font-bold text-sm sm:text-lg text-surface-900 dark:text-white list-none select-none">
               <span>{f.q}</span>
-              <span class="ml-4 transition-transform group-open:rotate-180 text-surface-400 dark:text-surface-500">
+              <span class="flex-shrink-0 transition-transform group-open:rotate-180 text-surface-400 dark:text-surface-500">
                 <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
               </span>
             </summary>
-            <p class="text-sm sm:text-base text-surface-600 dark:text-surface-300 leading-relaxed mt-3.5 pt-3.5 border-t border-surface-100 dark:border-surface-800 font-normal">
+            <p class="text-sm sm:text-base text-surface-600 dark:text-surface-300 leading-relaxed mt-3 pt-3 sm:mt-3.5 sm:pt-3.5 border-t border-surface-100 dark:border-surface-800 font-normal">
               {f.a}
             </p>
           </details>

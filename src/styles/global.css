@@ -8,8 +8,13 @@
     color: #111827;
     background-color: #ffffff;
     scroll-behavior: smooth;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    overflow-x: clip;
   }
 
   html.dark {
@@ -48,6 +53,8 @@ input[type="range"] {
   appearance: none;
   background: transparent;
   cursor: pointer;
+  height: 28px;
+  touch-action: pan-y;
 }
 
 input[type="range"]:focus {
@@ -108,6 +115,27 @@ input[type="range"]::-moz-range-thumb {
 .dark input[type="range"]::-moz-range-thumb {
   background-color: #3b82f6;
   border: 2px solid #0f172a;
+}
+
+@media (max-width: 640px) {
+  input[type="range"]::-webkit-slider-thumb {
+    margin-top: -8px;
+    height: 22px;
+    width: 22px;
+  }
+  input[type="range"]::-moz-range-thumb {
+    height: 22px;
+    width: 22px;
+  }
+}
+
+/* Hide scrollbar cleanly for horizontal swipe rows on mobile */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }
 
 /* Custom scrollbar */

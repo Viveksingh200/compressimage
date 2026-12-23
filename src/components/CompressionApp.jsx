@@ -381,7 +381,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
   };
 
   return (
-    <div className="w-full max-w-5xl mx-auto flex flex-col gap-6">
+    <div className="w-full max-w-5xl mx-auto flex flex-col gap-4 md:gap-6">
       
       {/* Upload Dropzone */}
       <label 
@@ -389,7 +389,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`relative block border-2 border-dashed rounded-2xl p-8 sm:p-12 text-center cursor-pointer transition-all duration-200 bg-white dark:bg-[#131b2e] ${
+        className={`relative block border-2 border-dashed rounded-2xl p-5 sm:p-12 text-center cursor-pointer transition-all duration-200 bg-white dark:bg-[#131b2e] ${
           isDragging 
             ? 'border-brand-600 bg-brand-50/50 dark:bg-brand-950/30 shadow-md scale-[1.005]' 
             : 'border-surface-200 dark:border-surface-700/80 hover:border-brand-500/50 dark:hover:border-brand-400/50 hover:bg-surface-50/50 dark:hover:bg-[#162038] shadow-subtle'
@@ -429,7 +429,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 pt-2 w-full sm:w-auto">
             <button
               type="button"
               onClick={(e) => {
@@ -437,7 +437,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                 e.stopPropagation();
                 fileInputRef.current?.click();
               }}
-              className="px-5 py-2.5 bg-brand-600 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-subtle hover:bg-brand-700 transition-colors flex items-center gap-2 cursor-pointer"
+              className="w-full sm:w-auto px-5 py-3 sm:py-2.5 bg-brand-600 text-white font-semibold text-sm rounded-xl shadow-subtle hover:bg-brand-700 transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               Browse Files
@@ -449,7 +449,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                 e.stopPropagation();
                 zipInputRef.current ? zipInputRef.current.click() : fileInputRef.current?.click();
               }}
-              className="px-5 py-2.5 bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-200 font-semibold text-xs sm:text-sm rounded-xl border border-surface-200 dark:border-surface-700 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors flex items-center gap-2 cursor-pointer"
+              className="w-full sm:w-auto px-5 py-3 sm:py-2.5 bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-200 font-semibold text-sm rounded-xl border border-surface-200 dark:border-surface-700 hover:bg-surface-200 dark:hover:bg-surface-700 transition-colors flex items-center justify-center gap-2 cursor-pointer"
             >
               <FolderArchive className="w-4 h-4 text-surface-500 dark:text-surface-400" />
               Upload ZIP
@@ -473,10 +473,10 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
 
       {/* Uploaded Section: Appears once files are uploaded */}
       {files.length > 0 && (
-        <div ref={uploadedSectionRef} className="flex flex-col gap-6 animate-fade-in">
+        <div ref={uploadedSectionRef} className="flex flex-col gap-4 md:gap-6 animate-fade-in">
           
           {/* Compression Control Panel */}
-          <div className="bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 rounded-2xl p-6 sm:p-8 shadow-subtle flex flex-col gap-6 transition-colors">
+          <div className="bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 rounded-2xl p-4 sm:p-8 shadow-subtle flex flex-col gap-2 sm:gap-6 transition-colors">
             
             {/* Preset Selector Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-surface-100 dark:border-surface-800/80">
@@ -485,27 +485,29 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                 <h4 className="font-bold text-base text-surface-900 dark:text-white">Compression Presets</h4>
               </div>
 
-              {/* Preset Buttons */}
-              <div className="flex flex-wrap items-center gap-2">
-                {visiblePresets.map((p) => (
-                  <button
-                    key={p.label}
-                    suppressHydrationWarning
-                    onClick={() => handleSettingChange(() => { setMode('targetSize'); setPresetKb(p.value); })}
-                    className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
-                      mode === 'targetSize' && presetKb === p.value
-                        ? 'bg-brand-600 text-white shadow-subtle'
-                        : 'bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700 hover:bg-surface-200 dark:hover:bg-surface-700'
-                    }`}
-                  >
-                    {p.label}
-                  </button>
-                ))}
+              {/* Preset Buttons: size presets on one line on mobile, Custom Quality on next line */}
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
+                <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 overflow-x-auto sm:overflow-visible no-scrollbar -mx-1 px-1 py-0.5 sm:mx-0 sm:px-0 sm:py-0">
+                  {visiblePresets.map((p) => (
+                    <button
+                      key={p.label}
+                      suppressHydrationWarning
+                      onClick={() => handleSettingChange(() => { setMode('targetSize'); setPresetKb(p.value); })}
+                      className={`flex-shrink-0 whitespace-nowrap px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                        mode === 'targetSize' && presetKb === p.value
+                          ? 'bg-brand-600 text-white shadow-subtle'
+                          : 'bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700 hover:bg-surface-200 dark:hover:bg-surface-700'
+                      }`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
 
                 <button
                   suppressHydrationWarning
                   onClick={() => handleSettingChange(() => setMode('quality'))}
-                  className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
+                  className={`w-full sm:w-auto flex-shrink-0 whitespace-nowrap px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all ${
                     mode === 'quality'
                       ? 'bg-brand-600 text-white shadow-subtle'
                       : 'bg-surface-100 dark:bg-surface-800 text-surface-700 dark:text-surface-300 border border-surface-200 dark:border-surface-700 hover:bg-surface-200 dark:hover:bg-surface-700'
@@ -517,7 +519,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
             </div>
 
             {/* Dynamic Controls Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-1 md:gap-5">
               
               {/* Target Size or Quality Setting */}
               {mode === 'targetSize' ? (
@@ -533,13 +535,13 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                       max="10000"
                       value={presetKb}
                       onChange={(e) => handleSettingChange(() => setPresetKb(Number(e.target.value)))}
-                      className="w-full px-3.5 py-2.5 bg-surface-50 dark:bg-[#0e1626] border border-surface-200 dark:border-surface-700 rounded-xl text-sm sm:text-base font-semibold text-surface-900 dark:text-white focus:outline-none focus:border-brand-600 focus:bg-white dark:focus:bg-[#0e1626] transition-colors"
+                      className="w-full px-3.5 py-2.5 bg-surface-50 dark:bg-[#0e1626] border border-surface-200 dark:border-surface-700 rounded-xl text-base font-semibold text-surface-900 dark:text-white focus:outline-none focus:border-brand-600 focus:bg-white dark:focus:bg-[#0e1626] transition-colors"
                     />
                     <span className="text-xs sm:text-sm text-surface-500 dark:text-surface-400 font-semibold">KB</span>
                   </div>
                 </div>
               ) : (
-                <div className="flex flex-col gap-2">
+                <div className="flex flex-col gap-0 md:gap-2">
                   <label className="text-xs sm:text-sm font-semibold text-surface-700 dark:text-surface-300 flex justify-between">
                     <span>Compression Quality</span>
                     <span className="font-bold text-brand-600 dark:text-brand-400">{quality}%</span>
@@ -556,7 +558,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
               )}
 
               {/* Scale / Resize */}
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-0 md:gap-2">
                 <label className="text-xs sm:text-sm font-semibold text-surface-700 dark:text-surface-300 flex justify-between">
                   <span>Resolution Scaling</span>
                   <span className="font-bold text-brand-600 dark:text-brand-400">{scalePercent}%</span>
@@ -573,12 +575,12 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
               </div>
 
               {/* Format Selector */}
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-1 md:gap-2">
                 <label className="text-xs sm:text-sm font-semibold text-surface-700 dark:text-surface-300">Output Format</label>
                 <select
                   value={format}
                   onChange={(e) => handleSettingChange(() => setFormat(e.target.value))}
-                  className="w-full px-3.5 py-2.5 bg-surface-50 dark:bg-[#0e1626] border border-surface-200 dark:border-surface-700 rounded-xl text-sm sm:text-base font-semibold text-surface-900 dark:text-white focus:outline-none focus:border-brand-600 focus:bg-white dark:focus:bg-[#0e1626] transition-colors"
+                  className="w-full px-3.5 py-2.5 bg-surface-50 dark:bg-[#0e1626] border border-surface-200 dark:border-surface-700 rounded-xl text-xs sm:text-base font-semibold text-surface-900 dark:text-white focus:outline-none focus:border-brand-600 focus:bg-white dark:focus:bg-[#0e1626] transition-colors"
                 >
                   <option value="original">Keep Original Format</option>
                   <option value="image/webp">WEBP (Highly Recommended)</option>
@@ -590,11 +592,11 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
             </div>
 
             {/* Summary Bar & Compress Trigger */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-surface-100 dark:border-surface-800/80">
+            <div className="flex flex-wrap items-center justify-between gap-2 md:gap-4 pt-1 md:pt-3 border-t border-surface-100 dark:border-surface-800/80">
               <div className="flex flex-col gap-1">
                 {hasSuccessFiles ? (
                   <>
-                    <p className="font-bold text-surface-900 dark:text-white text-sm sm:text-base">
+                    <p className="font-bold text-surface-900 dark:text-white text-xs sm:text-base">
                       Original Size: <span className="text-surface-600 dark:text-surface-400 font-semibold">{formatBytes(totalOriginalSize)}</span> → Output Size: <span className="text-brand-600 dark:text-brand-400 font-extrabold">{formatBytes(totalCompressedSize)}</span>
                     </p>
                     <p className="text-xs sm:text-sm text-surface-600 dark:text-surface-400">
@@ -603,7 +605,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                   </>
                 ) : (
                   <>
-                    <p className="font-bold text-surface-900 dark:text-white text-sm sm:text-base flex flex-wrap items-center gap-1.5">
+                    <p className="font-bold text-surface-900 dark:text-white text-xs sm:text-base flex flex-wrap items-center gap-1 md:gap-1.5">
                       <span>Original Size: <span className="text-surface-600 dark:text-surface-400 font-semibold">{formatBytes(totalOriginalSize)}</span> → Expected Output:</span>
                       <span className="text-brand-600 dark:text-brand-400 font-extrabold tabular-nums">
                         {formatBytes(totalEstimatedOutputBytes)}
@@ -619,10 +621,10 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                 </p>
               </div>
 
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
                 <button
                   onClick={clearAll}
-                  className="px-4 py-2.5 text-surface-600 dark:text-surface-400 hover:text-danger hover:bg-danger-50 dark:hover:bg-danger-950/40 rounded-xl font-semibold text-xs sm:text-sm transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 sm:px-4 py-2.5 text-surface-600 dark:text-surface-400 hover:text-danger hover:bg-danger-50 dark:hover:bg-danger-950/40 rounded-xl font-semibold text-xs sm:text-sm transition-colors flex items-center justify-center gap-1.5 cursor-pointer flex-shrink-0"
                 >
                   <Trash2 className="w-4 h-4" />
                   Clear All
@@ -631,7 +633,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                 <button
                   onClick={runCompression}
                   disabled={isProcessing}
-                  className={`px-6 py-3 rounded-xl font-bold text-sm sm:text-base text-white shadow-subtle flex items-center gap-2.5 transition-all ${
+                  className={`flex-1 sm:flex-none px-4 sm:px-6 py-2 rounded-xl font-bold text-xs sm:text-base text-white shadow-subtle flex items-center justify-center gap-1 sm:gap-2.5 transition-all ${
                     isProcessing
                       ? 'bg-surface-300 dark:bg-surface-700 cursor-not-allowed'
                       : 'bg-brand-600 hover:bg-brand-700 shadow-md hover:scale-[1.01]'
@@ -639,12 +641,11 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                 >
                   {isProcessing ? (
                     <>
-                      <RefreshCw className="w-5 h-5 animate-spin" />
+                      <RefreshCw className="w-4 h-4 animate-spin" />
                       <span>Compressing...</span>
                     </>
                   ) : (
                     <>
-                      <Zap className="w-5 h-5" />
                       <span>Compress Images</span>
                     </>
                   )}
@@ -703,7 +704,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
               {isProcessing ? (
                 <button
                   disabled
-                  className="px-4 py-2.5 bg-surface-200 dark:bg-surface-800 text-surface-500 dark:text-surface-400 rounded-lg font-semibold text-xs flex items-center justify-center gap-2 cursor-not-allowed opacity-80"
+                  className="w-full sm:w-auto px-4 py-2.5 bg-surface-200 dark:bg-surface-800 text-surface-500 dark:text-surface-400 rounded-lg font-semibold text-xs flex items-center justify-center gap-2 cursor-not-allowed opacity-80"
                 >
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>Preparing ZIP ({progress}%)...</span>
@@ -711,7 +712,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
               ) : (
                 <button
                   onClick={() => downloadAllAsZip(files, 'compressed_images.zip')}
-                  className="px-4 py-2.5 bg-surface-900 dark:bg-surface-100 hover:bg-surface-800 dark:hover:bg-white text-white dark:text-surface-900 rounded-lg font-semibold text-xs shadow-subtle flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2.5 bg-surface-900 dark:bg-surface-100 hover:bg-surface-800 dark:hover:bg-white text-white dark:text-surface-900 rounded-lg font-semibold text-xs shadow-subtle flex items-center justify-center gap-2 transition-colors cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
                   <span>Download All as ZIP</span>

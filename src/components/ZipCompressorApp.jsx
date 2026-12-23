@@ -226,7 +226,7 @@ export default function ZipCompressorApp() {
   };
 
   return (
-    <div className="w-full max-w-4xl mx-auto space-y-6">
+    <div className="w-full max-w-4xl mx-auto space-y-4 sm:space-y-6">
       
       {/* Upload Dropzone */}
       {!archiveData && (
@@ -235,7 +235,7 @@ export default function ZipCompressorApp() {
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className={`relative block border-2 border-dashed rounded-2xl p-8 sm:p-14 text-center cursor-pointer transition-all duration-200 group bg-white/70 dark:bg-[#111928]/70 backdrop-blur-sm shadow-subtle ${
+          className={`relative block border-2 border-dashed rounded-2xl p-5 sm:p-12 text-center cursor-pointer transition-all duration-200 group bg-white/70 dark:bg-[#111928]/70 backdrop-blur-sm shadow-subtle ${
             isDragging
               ? 'border-brand-500 bg-brand-50/50 dark:bg-brand-950/30 scale-[1.01]'
               : 'border-surface-300 dark:border-surface-700 hover:border-brand-500 dark:hover:border-brand-500 hover:bg-surface-50/80 dark:hover:bg-[#141f33]'
@@ -252,17 +252,17 @@ export default function ZipCompressorApp() {
             tabIndex={-1}
           />
 
-          <div className="flex flex-col items-center justify-center gap-4">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-brand-50 dark:bg-brand-950/60 border border-brand-100 dark:border-brand-900/60 flex items-center justify-center text-brand-600 dark:text-brand-400 group-hover:scale-110 transition-transform shadow-subtle">
+          <div className="flex flex-col items-center justify-center gap-3.5 sm:gap-4 max-w-lg mx-auto">
+            <div className="w-14 h-14 sm:w-20 sm:h-20 rounded-2xl bg-brand-50 dark:bg-brand-950/60 border border-brand-100 dark:border-brand-900/60 flex items-center justify-center text-brand-600 dark:text-brand-400 group-hover:scale-110 transition-transform shadow-subtle">
               {isAnalyzing ? (
-                <Loader2 className="w-8 h-8 sm:w-10 sm:h-10 animate-spin" />
+                <Loader2 className="w-7 h-7 sm:w-10 sm:h-10 animate-spin" />
               ) : (
-                <FolderArchive className="w-8 h-8 sm:w-10 sm:h-10" />
+                <FolderArchive className="w-7 h-7 sm:w-10 sm:h-10" />
               )}
             </div>
 
             <div className="space-y-1.5 max-w-md">
-              <p className="text-lg sm:text-xl font-bold text-surface-900 dark:text-white">
+              <p className="text-lg sm:text-xl font-bold text-surface-900 dark:text-white tracking-tight">
                 {isAnalyzing ? 'Analyzing ZIP Archive...' : 'Drop your ZIP file here'}
               </p>
               <p className="text-xs sm:text-sm text-surface-500 dark:text-surface-400">
@@ -270,7 +270,7 @@ export default function ZipCompressorApp() {
               </p>
             </div>
 
-            <div className="pt-1">
+            <div className="pt-1 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={(e) => {
@@ -278,14 +278,14 @@ export default function ZipCompressorApp() {
                   e.stopPropagation();
                   fileInputRef.current?.click();
                 }}
-                className="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-xs sm:text-sm rounded-xl shadow-subtle transition-colors inline-flex items-center gap-2 cursor-pointer"
+                className="w-full sm:w-auto px-5 py-3 sm:py-2.5 bg-brand-600 hover:bg-brand-700 text-white font-semibold text-sm rounded-xl shadow-subtle transition-colors inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 Browse from your computer
               </button>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-2 pt-2 text-[11px] font-medium text-surface-500 dark:text-surface-400">
+            <div className="flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 pt-1 sm:pt-2 text-[11px] font-medium text-surface-500 dark:text-surface-400">
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" /> 100% Client-Side
               </span>
@@ -312,19 +312,19 @@ export default function ZipCompressorApp() {
 
       {/* Archive Loaded & Ready to Configure */}
       {archiveData && (
-        <div className="space-y-6 animate-fade-in">
+        <div className="space-y-4 sm:space-y-6 animate-fade-in">
           
           {/* Header Bar */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-2xl bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-card">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <div className="w-12 h-12 rounded-xl bg-brand-50 dark:bg-brand-950/60 border border-brand-100 dark:border-brand-900/60 flex items-center justify-center text-brand-600 dark:text-brand-400 flex-shrink-0">
-                <FolderArchive className="w-6 h-6" />
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4 p-4 sm:p-5 rounded-2xl bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-card">
+            <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
+              <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-xl bg-brand-50 dark:bg-brand-950/60 border border-brand-100 dark:border-brand-900/60 flex items-center justify-center text-brand-600 dark:text-brand-400 flex-shrink-0">
+                <FolderArchive className="w-5 h-5 sm:w-6 sm:h-6" />
               </div>
-              <div className="min-w-0">
-                <h3 className="font-bold text-base sm:text-lg text-surface-900 dark:text-white truncate">
+              <div className="min-w-0 flex-1">
+                <h3 className="font-bold text-sm sm:text-lg text-surface-900 dark:text-white truncate" title={archiveData.archiveName}>
                   {archiveData.archiveName}
                 </h3>
-                <div className="flex items-center gap-2 text-xs text-surface-500 dark:text-surface-400 mt-0.5">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-surface-500 dark:text-surface-400 mt-0.5 tabular-nums">
                   <span className="font-medium">{formatBytes(archiveData.originalZipSize)}</span>
                   <span>•</span>
                   <span>{archiveData.totalFiles} files</span>
@@ -338,11 +338,11 @@ export default function ZipCompressorApp() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
+            <div className="flex items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={handleReset}
-                className="px-3 py-1.5 text-xs font-semibold text-surface-600 dark:text-surface-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-surface-100 dark:hover:bg-surface-800/80 rounded-lg transition-colors border border-surface-200 dark:border-surface-700 flex items-center gap-1.5"
+                className="w-full sm:w-auto px-3 py-2.5 sm:py-1.5 text-xs font-semibold text-surface-600 dark:text-surface-300 hover:text-red-600 dark:hover:text-red-400 hover:bg-surface-100 dark:hover:bg-surface-800/80 rounded-xl sm:rounded-lg transition-colors border border-surface-200 dark:border-surface-700 flex items-center justify-center gap-1.5"
               >
                 <Trash2 className="w-3.5 h-3.5" />
                 <span>Upload Another ZIP</span>
@@ -352,30 +352,30 @@ export default function ZipCompressorApp() {
 
           {/* Result Banner (if compression completed) */}
           {result && (
-            <div ref={resultsRef} className="p-6 rounded-2xl bg-gradient-to-br from-brand-50 via-white to-emerald-50 dark:from-[#0f172a] dark:via-[#131b2e] dark:to-[#0f2420] border-2 border-emerald-500/40 dark:border-emerald-500/30 shadow-card animate-fade-in">
-              <div className="flex flex-col md:flex-row items-center justify-between gap-6">
+            <div ref={resultsRef} className="p-4 sm:p-6 rounded-2xl bg-gradient-to-br from-brand-50 via-white to-emerald-50 dark:from-[#0f172a] dark:via-[#131b2e] dark:to-[#0f2420] border-2 border-emerald-500/40 dark:border-emerald-500/30 shadow-card animate-fade-in">
+              <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 sm:gap-6">
                 
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-subtle flex-shrink-0">
-                    <CheckCircle2 className="w-7 h-7" />
+                <div className="flex items-start sm:items-center gap-3 sm:gap-4 min-w-0">
+                  <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl bg-emerald-500 text-white flex items-center justify-center shadow-subtle flex-shrink-0">
+                    <CheckCircle2 className="w-5 h-5 sm:w-7 sm:h-7" />
                   </div>
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[11px] sm:text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                         ZIP Successfully Compressed!
                       </span>
                       {result.savedPercent > 0 && (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-extrabold bg-emerald-600 text-white shadow-subtle animate-pulse-subtle">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-extrabold bg-emerald-600 text-white shadow-subtle animate-pulse-subtle">
                           -{result.savedPercent}% Smaller
                         </span>
                       )}
                     </div>
                     
-                    <div className="flex items-baseline gap-3 mt-1.5">
-                      <span className="text-2xl sm:text-3xl font-extrabold text-surface-900 dark:text-white">
+                    <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5 mt-1 sm:mt-1.5 tabular-nums">
+                      <span className="text-xl sm:text-3xl font-extrabold text-surface-900 dark:text-white">
                         {formatBytes(result.compressedSize)}
                       </span>
-                      <span className="text-sm text-surface-400 line-through">
+                      <span className="text-xs sm:text-sm text-surface-400 line-through">
                         {formatBytes(result.originalSize)}
                       </span>
                       <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">
@@ -389,7 +389,7 @@ export default function ZipCompressorApp() {
                   <button
                     type="button"
                     onClick={handleDownload}
-                    className="w-full md:w-auto px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-sm rounded-xl transition-all shadow-card flex items-center justify-center gap-2"
+                    className="w-full md:w-auto px-5 sm:px-6 py-3 sm:py-3.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold text-sm rounded-xl transition-all shadow-card flex items-center justify-center gap-2"
                   >
                     <Download className="w-4 h-4" />
                     <span>Download Compressed ZIP</span>
@@ -401,14 +401,14 @@ export default function ZipCompressorApp() {
           )}
 
           {/* Compression Configuration Panel */}
-          <div className="p-6 rounded-2xl bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-card space-y-6">
+          <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-card space-y-4 sm:space-y-6">
             <div>
-              <div className="flex items-center justify-between">
-                <h4 className="text-base font-bold text-surface-900 dark:text-white flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-sm sm:text-base font-bold text-surface-900 dark:text-white flex items-center gap-2">
                   <Sliders className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                   Select Compression Strategy
                 </h4>
-                <span className="text-xs text-surface-500 dark:text-surface-400">Level 9 DEFLATE enabled</span>
+                <span className="text-[11px] sm:text-xs text-surface-500 dark:text-surface-400">Level 9 DEFLATE enabled</span>
               </div>
               <p className="text-xs text-surface-500 dark:text-surface-400 mt-1">
                 Choose how you want the files inside your ZIP archive to be processed.
@@ -416,29 +416,32 @@ export default function ZipCompressorApp() {
             </div>
 
             {/* Mode Option Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5 sm:gap-3.5">
               
               {/* Option 1: Smart Deep Compression */}
               <button
                 type="button"
                 onClick={() => setMode('smart')}
-                className={`p-4 rounded-xl text-left border-2 transition-all flex flex-col justify-between relative ${
+                className={`p-3.5 sm:p-4 rounded-xl text-left border-2 transition-all flex flex-col justify-between relative ${
                   mode === 'smart'
                     ? 'border-brand-600 bg-brand-50/50 dark:bg-brand-950/40 text-surface-900 dark:text-white shadow-subtle'
                     : 'border-surface-200 dark:border-surface-800 hover:border-surface-300 dark:hover:border-surface-700 text-surface-700 dark:text-surface-300 bg-surface-50/50 dark:bg-[#0e1626]/60'
                 }`}
               >
-                <div className="flex items-center justify-between w-full mb-2">
-                  <span className="w-7 h-7 rounded-lg bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300 flex items-center justify-center font-bold text-xs">
-                    <Sparkles className="w-4 h-4" />
-                  </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-brand-600 text-white">
+                <div className="flex items-center justify-between gap-2 w-full mb-1.5 sm:mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-brand-100 dark:bg-brand-900/60 text-brand-700 dark:text-brand-300 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      <Sparkles className="w-4 h-4" />
+                    </span>
+                    <h5 className="font-bold text-sm text-surface-900 dark:text-white md:hidden truncate">Smart Deep Compress</h5>
+                  </div>
+                  <span className="flex-shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-brand-600 text-white">
                     Recommended
                   </span>
                 </div>
                 <div>
-                  <h5 className="font-bold text-sm text-surface-900 dark:text-white">Smart Deep Compress</h5>
-                  <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 leading-relaxed">
+                  <h5 className="hidden md:block font-bold text-sm text-surface-900 dark:text-white">Smart Deep Compress</h5>
+                  <p className="text-xs text-surface-500 dark:text-surface-400 md:mt-1 leading-relaxed">
                     Optimizes embedded images + applies Deflate 9 to all docs, text & code. Best balance.
                   </p>
                 </div>
@@ -448,23 +451,26 @@ export default function ZipCompressorApp() {
               <button
                 type="button"
                 onClick={() => setMode('lossless')}
-                className={`p-4 rounded-xl text-left border-2 transition-all flex flex-col justify-between relative ${
+                className={`p-3.5 sm:p-4 rounded-xl text-left border-2 transition-all flex flex-col justify-between relative ${
                   mode === 'lossless'
                     ? 'border-brand-600 bg-brand-50/50 dark:bg-brand-950/40 text-surface-900 dark:text-white shadow-subtle'
                     : 'border-surface-200 dark:border-surface-800 hover:border-surface-300 dark:hover:border-surface-700 text-surface-700 dark:text-surface-300 bg-surface-50/50 dark:bg-[#0e1626]/60'
                 }`}
               >
-                <div className="flex items-center justify-between w-full mb-2">
-                  <span className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs">
-                    <ShieldCheck className="w-4 h-4" />
-                  </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-600 text-white">
+                <div className="flex items-center justify-between gap-2 w-full mb-1.5 sm:mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      <ShieldCheck className="w-4 h-4" />
+                    </span>
+                    <h5 className="font-bold text-sm text-surface-900 dark:text-white md:hidden truncate">Lossless Deflate 9</h5>
+                  </div>
+                  <span className="flex-shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-emerald-600 text-white">
                     100% Exact
                   </span>
                 </div>
                 <div>
-                  <h5 className="font-bold text-sm text-surface-900 dark:text-white">Lossless Deflate 9</h5>
-                  <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 leading-relaxed">
+                  <h5 className="hidden md:block font-bold text-sm text-surface-900 dark:text-white">Lossless Deflate 9</h5>
+                  <p className="text-xs text-surface-500 dark:text-surface-400 md:mt-1 leading-relaxed">
                     Re-encodes all files with maximum DEFLATE 9 without modifying a single bit of raw data.
                   </p>
                 </div>
@@ -474,23 +480,26 @@ export default function ZipCompressorApp() {
               <button
                 type="button"
                 onClick={() => setMode('webp')}
-                className={`p-4 rounded-xl text-left border-2 transition-all flex flex-col justify-between relative ${
+                className={`p-3.5 sm:p-4 rounded-xl text-left border-2 transition-all flex flex-col justify-between relative ${
                   mode === 'webp'
                     ? 'border-brand-600 bg-brand-50/50 dark:bg-brand-950/40 text-surface-900 dark:text-white shadow-subtle'
                     : 'border-surface-200 dark:border-surface-800 hover:border-surface-300 dark:hover:border-surface-700 text-surface-700 dark:text-surface-300 bg-surface-50/50 dark:bg-[#0e1626]/60'
                 }`}
               >
-                <div className="flex items-center justify-between w-full mb-2">
-                  <span className="w-7 h-7 rounded-lg bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-xs">
-                    <Layers className="w-4 h-4" />
-                  </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-600 text-white">
+                <div className="flex items-center justify-between gap-2 w-full mb-1.5 sm:mb-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-7 h-7 rounded-lg bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-xs flex-shrink-0">
+                      <Layers className="w-4 h-4" />
+                    </span>
+                    <h5 className="font-bold text-sm text-surface-900 dark:text-white md:hidden truncate">Images to WebP</h5>
+                  </div>
+                  <span className="flex-shrink-0 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-md bg-purple-600 text-white">
                     Ultra Light
                   </span>
                 </div>
                 <div>
-                  <h5 className="font-bold text-sm text-surface-900 dark:text-white">Images to WebP</h5>
-                  <p className="text-xs text-surface-500 dark:text-surface-400 mt-1 leading-relaxed">
+                  <h5 className="hidden md:block font-bold text-sm text-surface-900 dark:text-white">Images to WebP</h5>
+                  <p className="text-xs text-surface-500 dark:text-surface-400 md:mt-1 leading-relaxed">
                     Converts JPG & PNG images to WebP inside the archive for maximum possible space savings.
                   </p>
                 </div>
@@ -500,10 +509,10 @@ export default function ZipCompressorApp() {
 
             {/* Fine Tuning Controls (when mode != lossless) */}
             {mode !== 'lossless' && (
-              <div className="p-4 rounded-xl bg-surface-50 dark:bg-[#0e1626]/70 border border-surface-200 dark:border-surface-800/80 space-y-4">
-                <div className="flex items-center justify-between">
+              <div className="p-3.5 sm:p-4 rounded-xl bg-surface-50 dark:bg-[#0e1626]/70 border border-surface-200 dark:border-surface-800/80 space-y-3 sm:space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                   <span className="text-xs font-bold text-surface-700 dark:text-surface-300">
-                    Internal Image Quality: <span className="text-brand-600 dark:text-brand-400">{imageQuality}%</span>
+                    Internal Image Quality: <span className="text-brand-600 dark:text-brand-400 tabular-nums">{imageQuality}%</span>
                   </span>
                   <span className="text-[11px] text-surface-500 dark:text-surface-400">
                     {imageQuality >= 80 ? 'High Fidelity' : imageQuality >= 60 ? 'Balanced' : 'Maximum Compression'}
@@ -519,49 +528,50 @@ export default function ZipCompressorApp() {
                   className="w-full"
                 />
 
-                {/* Target size preset pills */}
-                <div className="flex items-center justify-between pt-1 text-xs">
+                {/* Target size preset pills (single swipeable line on mobile) */}
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-xs">
                   <span className="font-semibold text-surface-700 dark:text-surface-300">Target Size Goal:</span>
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto sm:overflow-visible no-scrollbar -mx-1 px-1 py-0.5 sm:mx-0 sm:px-0 sm:py-0">
                     <button
                       type="button"
                       onClick={() => { setImageQuality(85); setScalePercent(100); }}
-                      className="px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 hover:border-brand-500 text-surface-700 dark:text-surface-300 transition-colors"
+                      className="flex-shrink-0 whitespace-nowrap px-2.5 py-2 sm:py-0.5 rounded-lg sm:rounded text-[11px] font-medium bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 hover:border-brand-500 text-surface-700 dark:text-surface-300 transition-colors"
                     >
                       ~2 MB / High Quality
                     </button>
                     <button
                       type="button"
                       onClick={() => { setImageQuality(70); setScalePercent(80); }}
-                      className="px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 hover:border-brand-500 text-surface-700 dark:text-surface-300 transition-colors"
+                      className="flex-shrink-0 whitespace-nowrap px-2.5 py-2 sm:py-0.5 rounded-lg sm:rounded text-[11px] font-medium bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 hover:border-brand-500 text-surface-700 dark:text-surface-300 transition-colors"
                     >
                       ~500 KB / Balanced
                     </button>
                     <button
                       type="button"
                       onClick={() => { setImageQuality(50); setScalePercent(50); }}
-                      className="px-2 py-0.5 rounded text-[11px] font-medium bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 hover:border-brand-500 text-surface-700 dark:text-surface-300 transition-colors"
+                      className="flex-shrink-0 whitespace-nowrap px-2.5 py-2 sm:py-0.5 rounded-lg sm:rounded text-[11px] font-medium bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 hover:border-brand-500 text-surface-700 dark:text-surface-300 transition-colors"
                     >
                       ~100 KB / Max Compression
                     </button>
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between pt-2 border-t border-surface-200 dark:border-surface-800 text-xs">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-2 border-t border-surface-200 dark:border-surface-800 text-xs">
                   <span className="font-semibold text-surface-700 dark:text-surface-300">Image Resolution Scaling:</span>
-                  <div className="flex items-center gap-1.5">
+                  <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5">
                     {[100, 80, 50].map((scale) => (
                       <button
                         key={scale}
                         type="button"
                         onClick={() => setScalePercent(scale)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors ${
+                        className={`px-2 sm:px-2.5 py-2 sm:py-1 rounded-lg sm:rounded-md text-xs font-semibold transition-colors whitespace-nowrap ${
                           scalePercent === scale
                             ? 'bg-brand-600 text-white shadow-subtle'
                             : 'bg-white dark:bg-surface-800 text-surface-600 dark:text-surface-300 border border-surface-200 dark:border-surface-700 hover:bg-surface-100'
                         }`}
                       >
-                        {scale === 100 ? 'Original (100%)' : `${scale}% Scale`}
+                        <span className="sm:hidden">{scale}%</span>
+                        <span className="hidden sm:inline">{scale === 100 ? 'Original (100%)' : `${scale}% Scale`}</span>
                       </button>
                     ))}
                   </div>
@@ -570,7 +580,7 @@ export default function ZipCompressorApp() {
             )}
 
             {/* Output ZIP Name */}
-            <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3">
               <label className="text-xs font-bold text-surface-700 dark:text-surface-300 whitespace-nowrap">
                 Output ZIP Filename:
               </label>
@@ -579,19 +589,19 @@ export default function ZipCompressorApp() {
                 value={customZipName}
                 onChange={(e) => setCustomZipName(e.target.value)}
                 placeholder="compressed_archive.zip"
-                className="w-full sm:max-w-xs px-3 py-1.5 text-xs rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 text-surface-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                className="w-full sm:max-w-xs px-3 py-2.5 sm:py-1.5 text-base sm:text-xs rounded-xl sm:rounded-lg border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-900 text-surface-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
               />
             </div>
 
             {/* Processing Progress Bar */}
             {isCompressing && (
               <div className="space-y-2 animate-fade-in">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-surface-700 dark:text-surface-300 flex items-center gap-2">
-                    <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-600" />
-                    {statusMessage || 'Compressing archive...'}
+                <div className="flex items-center justify-between gap-2 text-xs font-semibold">
+                  <span className="text-surface-700 dark:text-surface-300 flex items-center gap-2 min-w-0 truncate">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-brand-600 flex-shrink-0" />
+                    <span className="truncate">{statusMessage || 'Compressing archive...'}</span>
                   </span>
-                  <span className="text-brand-600 dark:text-brand-400 font-bold">{progress}%</span>
+                  <span className="text-brand-600 dark:text-brand-400 font-bold flex-shrink-0 tabular-nums">{progress}%</span>
                 </div>
                 <div className="w-full h-2 rounded-full bg-surface-100 dark:bg-surface-800 overflow-hidden">
                   <div
@@ -603,12 +613,12 @@ export default function ZipCompressorApp() {
             )}
 
             {/* Main Action Button */}
-            <div className="pt-2">
+            <div className="pt-1 sm:pt-2">
               <button
                 type="button"
                 disabled={isCompressing}
                 onClick={handleStartCompression}
-                className="w-full py-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-base rounded-xl transition-all shadow-card flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3.5 sm:py-4 bg-brand-600 hover:bg-brand-700 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base rounded-xl transition-all shadow-card flex items-center justify-center gap-2 cursor-pointer"
               >
                 {isCompressing ? (
                   <>
@@ -627,15 +637,15 @@ export default function ZipCompressorApp() {
           </div>
 
           {/* Archive Contents Explorer */}
-          <div className="p-6 rounded-2xl bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-card space-y-4">
+          <div className="p-4 sm:p-6 rounded-2xl bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 shadow-card space-y-3.5 sm:space-y-4">
             
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
               <div>
-                <h4 className="text-base font-bold text-surface-900 dark:text-white flex items-center gap-2">
+                <h4 className="text-sm sm:text-base font-bold text-surface-900 dark:text-white flex items-center gap-2">
                   <Layers className="w-4 h-4 text-brand-600 dark:text-brand-400" />
                   Archive File Explorer ({archiveData.totalFiles} items)
                 </h4>
-                <p className="text-xs text-surface-500 dark:text-surface-400">
+                <p className="text-xs text-surface-500 dark:text-surface-400 mt-0.5">
                   Full directory breakdown of the files inside this ZIP archive.
                 </p>
               </div>
@@ -648,14 +658,14 @@ export default function ZipCompressorApp() {
                   value={searchFilter}
                   onChange={(e) => setSearchFilter(e.target.value)}
                   placeholder="Filter files by name..."
-                  className="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 text-surface-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
+                  className="w-full pl-8 pr-3 py-2.5 sm:py-1.5 text-base sm:text-xs rounded-xl sm:rounded-lg border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 text-surface-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
                 />
               </div>
             </div>
 
             {/* File List Table */}
             <div className="border border-surface-200 dark:border-surface-800 rounded-xl overflow-hidden">
-              <div className="max-h-72 overflow-y-auto divide-y divide-surface-100 dark:divide-surface-800/80">
+              <div className="max-h-64 sm:max-h-72 overflow-y-auto divide-y divide-surface-100 dark:divide-surface-800/80">
                 {displayedEntries.length === 0 ? (
                   <div className="p-8 text-center text-xs text-surface-400">
                     No files match your search criteria.
@@ -664,18 +674,18 @@ export default function ZipCompressorApp() {
                   displayedEntries.map((entry, idx) => (
                     <div
                       key={entry.id || idx}
-                      className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-surface-50 dark:hover:bg-surface-800/40 transition-colors"
+                      className="px-3 sm:px-4 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-3 text-xs hover:bg-surface-50 dark:hover:bg-surface-800/40 transition-colors"
                     >
-                      <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                        {getCategoryIcon(entry.category)}
-                        <span className="font-medium text-surface-900 dark:text-white truncate font-mono text-[11px]">
+                      <div className="flex items-center gap-2 min-w-0 flex-1">
+                        <span className="flex-shrink-0">{getCategoryIcon(entry.category)}</span>
+                        <span className="font-medium text-surface-900 dark:text-white truncate font-mono text-[11px]" title={entry.relativePath}>
                           {entry.relativePath}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-3 flex-shrink-0">
+                      <div className="flex flex-wrap items-center gap-2 sm:gap-3 flex-shrink-0 pl-6 sm:pl-0 tabular-nums">
                         {result && entry.savedPercent !== undefined ? (
-                          <div className="flex items-center gap-2">
+                          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                             <span className="text-surface-400 line-through text-[11px]">
                               {formatBytes(entry.originalSize)}
                             </span>

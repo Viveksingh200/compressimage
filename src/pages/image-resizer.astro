@@ -1,21 +1,18 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import HeroSection from '../components/HeroSection.astro';
-import FeatureGrid from '../components/FeatureGrid.astro';
-import WorkflowSection from '../components/WorkflowSection.astro';
-import FAQSection from '../components/FAQSection.astro';
+import PageGuide from '../components/PageGuide.astro';
+import { pageGuides } from '../data/pageContent.js';
 ---
 
 <Layout
-  title="Image Resizer Online - Scale Resolution & Dimension Limits"
-  description="Resize image dimensions and resolution online. Scale down photo height and width while reducing file size."
-  canonicalUrl="https://onlinecompressimage.com/image-resizer"
+  title="Image Resizer Online - Scale Photo Resolution & File Size"
+  description="Resize image dimensions by percentage online while preserving aspect ratio and compressing file size directly in your browser."
+  canonicalUrl="https://onlinecompressimage.com/image-resizer/"
 >
-  <HeroSection 
+  <HeroSection
     headline="Image Resizer & Scaling Tool"
-    subheading="Scale down image resolution and dimensions by percentage or custom limits while maintaining crisp aspect ratios."
+    subheading="Scale down image dimensions proportionally using the Resolution Scaling slider while compressing file size in the same pass."
   />
-  <FeatureGrid />
-  <WorkflowSection />
-  <FAQSection />
+  <PageGuide {...pageGuides['resizer']} />
 </Layout>

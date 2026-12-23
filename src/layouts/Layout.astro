@@ -6,32 +6,41 @@ import Footer from '../components/Footer.astro';
 interface Props {
   title?: string;
   description?: string;
-  keywords?: string;
   canonicalUrl?: string;
+  ogImage?: string;
 }
 
 const {
   title = "Compress Images Online - Free JPG, PNG & WebP",
   description = "Compress JPG, PNG, WebP and ZIP files directly in your browser. Choose your target size in 100KB, 200KB, 500KB or 1MB. 100% private with no server uploads.",
-  keywords = "compress image size, image compressor, compress image online, reduce image size, compress jpg, compress png, compress image to 100kb, compress image to 200kb, compress zip images",
-  canonicalUrl = "https://onlinecompressimage.com"
+  canonicalUrl = "https://onlinecompressimage.com/",
+  ogImage = "https://onlinecompressimage.com/og-image.png"
 } = Astro.props;
 
+// Normalize canonical URL to always have a trailing slash on paths
+const normalizedCanonical = canonicalUrl.endsWith('/') ? canonicalUrl : `${canonicalUrl}/`;
+const isHome = normalizedCanonical === "https://onlinecompressimage.com/";
+
 const jsonLd = [
-  {
-    "@context": "https://schema.org",
-    "@type": "WebSite",
-    "name": "Compress Image Online",
-    "url": canonicalUrl
-  },
+  ...(isHome
+    ? [
+        {
+          "@context": "https://schema.org",
+          "@type": "WebSite",
+          "name": "Compress Image Online",
+          "url": "https://onlinecompressimage.com/"
+        }
+      ]
+    : []),
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
-    "name": "Compress Image Online",
-    "url": canonicalUrl,
+    "name": title,
+    "url": normalizedCanonical,
     "description": description,
     "applicationCategory": "MultimediaApplication",
     "operatingSystem": "All",
+    "browserRequirements": "Requires a modern web browser with JavaScript enabled",
     "offers": {
       "@type": "Offer",
       "price": "0",
@@ -53,27 +62,39 @@ const jsonLd = [
   <!-- Verification Meta Tags -->
   <meta name="msvalidate.01" content="43C566D129B5C61B6A21625E028E1D58" />
 
+  <!-- Non-blocking Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'" />
+  <noscript>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" />
+  </noscript>
+
   <!-- Primary Meta Tags -->
   <title>{title}</title>
-  <meta name="title" content={title} />
   <meta name="description" content={description} />
-  <meta name="keywords" content={keywords} />
-  <link rel="canonical" href={canonicalUrl} />
+  <link rel="canonical" href={normalizedCanonical} />
 
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
-  <meta property="og:url" content={canonicalUrl} />
+  <meta property="og:url" content={normalizedCanonical} />
   <meta property="og:title" content={title} />
   <meta property="og:description" content={description} />
   <meta property="og:site_name" content="Compress Image Online" />
+  <meta property="og:image" content={ogImage} />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
 
   <!-- Twitter -->
-  <meta property="twitter:card" content="summary_large_image" />
-  <meta property="twitter:url" content={canonicalUrl} />
-  <meta property="twitter:title" content={title} />
-  <meta property="twitter:description" content={description} />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content={normalizedCanonical} />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <meta name="twitter:image" content={ogImage} />
 
   <!-- Google tag (gtag.js) -->
+  <link rel="preconnect" href="https://www.googletagmanager.com" />
   <script async src="https://www.googletagmanager.com/gtag/js?id=G-NPV9HMQ23S"></script>
   <script is:inline>
     window.dataLayer = window.dataLayer || [];
@@ -95,7 +116,6 @@ const jsonLd = [
         } else if (storedTheme === 'light') {
           document.documentElement.classList.remove('dark');
         } else {
-          // Default to user's system OS theme
           if (mediaQuery.matches) {
             document.documentElement.classList.add('dark');
           } else {
@@ -103,7 +123,6 @@ const jsonLd = [
           }
         }
 
-        // Listen for live system theme changes when no manual override exists
         mediaQuery.addEventListener('change', (e) => {
           if (!localStorage.getItem('theme')) {
             if (e.matches) {

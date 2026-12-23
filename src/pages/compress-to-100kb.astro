@@ -1,22 +1,19 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import HeroSection from '../components/HeroSection.astro';
-import FeatureGrid from '../components/FeatureGrid.astro';
-import WorkflowSection from '../components/WorkflowSection.astro';
-import FAQSection from '../components/FAQSection.astro';
+import PageGuide from '../components/PageGuide.astro';
+import { pageGuides } from '../data/pageContent.js';
 ---
 
 <Layout
   title="Compress Image to 100KB Online Free - Bulk Photo Size Reducer"
-  description="Compress JPG, PNG, and WebP images to under 100KB instantly. Perfect for email attachments, web upload limits, and application portals."
-  canonicalUrl="https://onlinecompressimage.com/compress-to-100kb"
+  description="Compress JPG, PNG, and WebP images to under 100KB instantly in your browser. Ideal for job portals, email attachments, and application forms."
+  canonicalUrl="https://onlinecompressimage.com/compress-to-100kb/"
 >
-  <HeroSection 
+  <HeroSection
     headline="Compress Image to 100KB Online"
-    subheading="Reduce single or bulk image file sizes to 100KB or below directly in your browser. Maximum quality fitting with zero server uploads."
+    subheading="Reduce single or bulk image file sizes to 100KB or below directly in your browser. Smart quality fitting with zero server uploads."
     presetKb="100kb"
   />
-  <FeatureGrid />
-  <WorkflowSection />
-  <FAQSection />
+  <PageGuide {...pageGuides['100kb']} />
 </Layout>

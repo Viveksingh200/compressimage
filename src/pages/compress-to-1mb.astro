@@ -1,22 +1,19 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import HeroSection from '../components/HeroSection.astro';
-import FeatureGrid from '../components/FeatureGrid.astro';
-import WorkflowSection from '../components/WorkflowSection.astro';
-import FAQSection from '../components/FAQSection.astro';
+import PageGuide from '../components/PageGuide.astro';
+import { pageGuides } from '../data/pageContent.js';
 ---
 
 <Layout
   title="Compress Image Below 1MB Online Free - Reduce Photo File Size"
-  description="Reduce large photos to under 1MB online. Shrink 10MB+ high resolution camera images to less than 1MB instantly."
-  canonicalUrl="https://onlinecompressimage.com/compress-to-1mb"
+  description="Shrink 10MB+ camera photos and graphics to under 1MB directly in your browser. Zero uploads, no registration, and no watermarks."
+  canonicalUrl="https://onlinecompressimage.com/compress-to-1mb/"
 >
-  <HeroSection 
+  <HeroSection
     headline="Compress Image Below 1MB Online"
-    subheading="Easily compress 10MB+ DSLR camera images or graphics to under 1MB. High-fidelity browser canvas rendering."
+    subheading="Easily compress 10MB+ DSLR and smartphone images to under 1MB with fast in-browser processing."
     presetKb="1mb"
   />
-  <FeatureGrid />
-  <WorkflowSection />
-  <FAQSection />
+  <PageGuide {...pageGuides['1mb']} />
 </Layout>

@@ -1,21 +1,18 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import HeroSection from '../components/HeroSection.astro';
-import FeatureGrid from '../components/FeatureGrid.astro';
-import WorkflowSection from '../components/WorkflowSection.astro';
-import FAQSection from '../components/FAQSection.astro';
+import PageGuide from '../components/PageGuide.astro';
+import { pageGuides } from '../data/pageContent.js';
 ---
 
 <Layout
   title="Bulk Image Compressor Online Free - Batch Compress Multiple Photos"
-  description="Compress hundreds of JPG, PNG, and WebP photos at once. Bulk image size reducer with client-side parallel processing and ZIP export."
-  canonicalUrl="https://onlinecompressimage.com/bulk-image-compressor"
+  description="Compress dozens of JPG, PNG, WebP, and AVIF photos at once directly in your browser with fast background Web Worker processing and ZIP export."
+  canonicalUrl="https://onlinecompressimage.com/bulk-image-compressor/"
 >
-  <HeroSection 
+  <HeroSection
     headline="Bulk Image Compressor Online"
-    subheading="Drag and drop dozens or hundreds of photos at once. Compress multiple images simultaneously with zero server upload wait time."
+    subheading="Drag and drop dozens of photos or a ZIP archive at once. Compress locally in your browser with zero upload wait time."
   />
-  <FeatureGrid />
-  <WorkflowSection />
-  <FAQSection />
+  <PageGuide {...pageGuides['bulk']} />
 </Layout>

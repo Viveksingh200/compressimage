@@ -1,4 +1,10 @@
 ---
+interface Props {
+  emitSchema?: boolean;
+}
+
+const { emitSchema = false } = Astro.props;
+
 const faqs = [
   {
     q: "How to compress image size online?",
@@ -30,7 +36,7 @@ const faqs = [
   },
   {
     q: "How to compress a file or folder into a ZIP file?",
-    a: "To compress any file or folder into a ZIP archive, use our free online ZIP compressor at onlinecompressimage.com/compress-zip. Alternatively, right-click any file or folder on Windows and select 'Compress to ZIP file', or right-click on Mac and select 'Compress'."
+    a: "To compress any file or folder into a ZIP archive, use our free online ZIP compressor at onlinecompressimage.com/compress-zip/. Alternatively, right-click any file or folder on Windows and select 'Compress to ZIP file', or right-click on Mac and select 'Compress'."
   },
   {
     q: "How to compress a ZIP file further to smaller size?",
@@ -60,7 +66,9 @@ const faqJsonLd = {
 };
 ---
 
-<script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
+{emitSchema && (
+  <script type="application/ld+json" set:html={JSON.stringify(faqJsonLd)} />
+)}
 
 <section class="py-16 sm:py-24 border-b border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-[#0e1626]/50 transition-colors duration-150">
   <div class="max-w-4xl mx-auto px-4 sm:px-6">

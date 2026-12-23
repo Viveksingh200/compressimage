@@ -1,20 +1,22 @@
 const pages = [
-  "",
-  "compress-to-50kb",
-  "compress-to-100kb",
-  "compress-to-200kb",
-  "compress-to-500kb",
-  "compress-to-1mb",
-  "compress-jpg",
-  "compress-png",
-  "compress-webp",
-  "compress-avif",
-  "bulk-image-compressor",
-  "zip-image-compressor",
-  "compress-zip",
-  "image-resizer",
-  "image-format-converter",
-  "faq"
+  { path: "", priority: "1.0", changefreq: "weekly" },
+  { path: "compress-to-50kb/", priority: "0.8", changefreq: "monthly" },
+  { path: "compress-to-100kb/", priority: "0.8", changefreq: "monthly" },
+  { path: "compress-to-200kb/", priority: "0.8", changefreq: "monthly" },
+  { path: "compress-to-500kb/", priority: "0.8", changefreq: "monthly" },
+  { path: "compress-to-1mb/", priority: "0.8", changefreq: "monthly" },
+  { path: "compress-jpg/", priority: "0.8", changefreq: "monthly" },
+  { path: "compress-png/", priority: "0.8", changefreq: "monthly" },
+  { path: "compress-webp/", priority: "0.8", changefreq: "monthly" },
+  { path: "compress-avif/", priority: "0.8", changefreq: "monthly" },
+  { path: "bulk-image-compressor/", priority: "0.8", changefreq: "monthly" },
+  { path: "zip-image-compressor/", priority: "0.8", changefreq: "monthly" },
+  { path: "compress-zip/", priority: "0.9", changefreq: "monthly" },
+  { path: "image-resizer/", priority: "0.8", changefreq: "monthly" },
+  { path: "image-format-converter/", priority: "0.8", changefreq: "monthly" },
+  { path: "faq/", priority: "0.7", changefreq: "monthly" },
+  { path: "about/", priority: "0.5", changefreq: "yearly" },
+  { path: "privacy/", priority: "0.5", changefreq: "yearly" }
 ];
 
 const siteUrl = "https://onlinecompressimage.com";
@@ -25,10 +27,9 @@ export async function GET() {
 ${pages
   .map(
     (page) => `  <url>
-    <loc>${siteUrl}/${page}${page ? '/' : ''}</loc>
-    <lastmod>${new Date().toISOString().split('T')[0]}</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>${page === "" ? "1.0" : "0.8"}</priority>
+    <loc>${siteUrl}/${page.path}</loc>
+    <changefreq>${page.changefreq}</changefreq>
+    <priority>${page.priority}</priority>
   </url>`
   )
   .join("\n")}

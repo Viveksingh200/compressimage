@@ -1,22 +1,19 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import HeroSection from '../components/HeroSection.astro';
-import FeatureGrid from '../components/FeatureGrid.astro';
-import WorkflowSection from '../components/WorkflowSection.astro';
-import FAQSection from '../components/FAQSection.astro';
+import PageGuide from '../components/PageGuide.astro';
+import { pageGuides } from '../data/pageContent.js';
 ---
 
 <Layout
   title="Compress Image to 500KB Online Free - High Quality Size Reducer"
-  description="Compress high-resolution photos to 500KB. Ideal for professional web publishing, e-commerce listings, and blog graphics."
-  canonicalUrl="https://onlinecompressimage.com/compress-to-500kb"
+  description="Compress high-resolution photos to 500KB directly in your browser. Great for web publishing, hero banners, and e-commerce galleries."
+  canonicalUrl="https://onlinecompressimage.com/compress-to-500kb/"
 >
-  <HeroSection 
+  <HeroSection
     headline="Compress Image to 500KB Online"
-    subheading="Scale and optimize multi-megapixel camera photos down to 500KB for fast website loading and responsive web design."
+    subheading="Scale and optimize multi-megapixel camera photos down to 500KB for fast website loading and crisp visual quality."
     presetKb="500kb"
   />
-  <FeatureGrid />
-  <WorkflowSection />
-  <FAQSection />
+  <PageGuide {...pageGuides['500kb']} />
 </Layout>

@@ -1,22 +1,19 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import HeroSection from '../components/HeroSection.astro';
-import FeatureGrid from '../components/FeatureGrid.astro';
-import WorkflowSection from '../components/WorkflowSection.astro';
-import FAQSection from '../components/FAQSection.astro';
+import PageGuide from '../components/PageGuide.astro';
+import { pageGuides } from '../data/pageContent.js';
 ---
 
 <Layout
-  title="Compress AVIF Images Online - Next-Gen Image Codec Compression"
-  description="Compress AVIF files online or convert photos to AVIF. Ultra high compression ratio for modern web browsers."
-  canonicalUrl="https://onlinecompressimage.com/compress-avif"
+  title="Compress AVIF Images Online - Next-Gen Image Compression"
+  description="Compress AVIF files online or convert photos to AVIF directly in your browser using a background Web Worker. Private and free."
+  canonicalUrl="https://onlinecompressimage.com/compress-avif/"
 >
-  <HeroSection 
+  <HeroSection
     headline="Compress AVIF Images Online"
-    subheading="Compress AVIF images with next-gen codec efficiency. Reduce file size up to 50% smaller than WebP and JPG."
-    format="avif"
+    subheading="Optimize AVIF images with next-gen AV1 intra-frame compression directly in your browser."
+    format="image/avif"
   />
-  <FeatureGrid />
-  <WorkflowSection />
-  <FAQSection />
+  <PageGuide {...pageGuides['avif']} />
 </Layout>

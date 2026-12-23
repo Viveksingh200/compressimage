@@ -1,22 +1,19 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import HeroSection from '../components/HeroSection.astro';
-import FeatureGrid from '../components/FeatureGrid.astro';
-import WorkflowSection from '../components/WorkflowSection.astro';
-import FAQSection from '../components/FAQSection.astro';
+import PageGuide from '../components/PageGuide.astro';
+import { pageGuides } from '../data/pageContent.js';
 ---
 
 <Layout
-  title="Compress PNG Images Online - Reduce PNG Size & Convert to WebP"
-  description="Compress PNG graphics and transparent images online. Shrink PNG file size or convert to WebP to save up to 70% space."
-  canonicalUrl="https://onlinecompressimage.com/compress-png"
+  title="Compress PNG Images Online - Reduce PNG Size & Keep Transparency"
+  description="Compress PNG graphics and transparent images online. Shrink PNG file size or convert opaque photos to WebP/JPG right in your browser."
+  canonicalUrl="https://onlinecompressimage.com/compress-png/"
 >
-  <HeroSection 
+  <HeroSection
     headline="Compress PNG Images Online"
-    subheading="Reduce PNG file sizes while preserving transparency and sharp vector/logo edges. 100% private browser processing."
-    format="png"
+    subheading="Reduce PNG file sizes while keeping transparency intact. Smart browser-based processing with zero server uploads."
+    format="image/png"
   />
-  <FeatureGrid />
-  <WorkflowSection />
-  <FAQSection />
+  <PageGuide {...pageGuides['png']} />
 </Layout>

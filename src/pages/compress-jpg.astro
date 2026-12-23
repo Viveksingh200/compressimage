@@ -1,22 +1,19 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import HeroSection from '../components/HeroSection.astro';
-import FeatureGrid from '../components/FeatureGrid.astro';
-import WorkflowSection from '../components/WorkflowSection.astro';
-import FAQSection from '../components/FAQSection.astro';
+import PageGuide from '../components/PageGuide.astro';
+import { pageGuides } from '../data/pageContent.js';
 ---
 
 <Layout
-  title="Compress JPG Images Online - Free Bulk JPG Reducer"
-  description="Compress JPG & JPEG photos online to your exact target size in KB or MB. Reduce JPG file size up to 80% without quality loss."
-  canonicalUrl="https://onlinecompressimage.com/compress-jpg"
+  title="Compress JPG Images Online - Free Bulk JPEG Reducer"
+  description="Compress JPG & JPEG photos online to your exact target size in KB or MB. Reduce JPEG file size cleanly inside your browser with zero uploads."
+  canonicalUrl="https://onlinecompressimage.com/compress-jpg/"
 >
-  <HeroSection 
+  <HeroSection
     headline="Compress JPG Images Online"
-    subheading="Compress single or bulk JPG and JPEG photos directly in your browser. Choose target size in KB or MB. Private and fast."
-    format="jpg"
+    subheading="Compress single or bulk JPG and JPEG photos directly in your browser. Choose a target size in KB/MB or adjust quality manually."
+    format="image/jpeg"
   />
-  <FeatureGrid />
-  <WorkflowSection />
-  <FAQSection />
+  <PageGuide {...pageGuides['jpg']} />
 </Layout>

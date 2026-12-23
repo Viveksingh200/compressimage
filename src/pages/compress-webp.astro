@@ -1,22 +1,19 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import HeroSection from '../components/HeroSection.astro';
-import FeatureGrid from '../components/FeatureGrid.astro';
-import WorkflowSection from '../components/WorkflowSection.astro';
-import FAQSection from '../components/FAQSection.astro';
+import PageGuide from '../components/PageGuide.astro';
+import { pageGuides } from '../data/pageContent.js';
 ---
 
 <Layout
   title="Compress WebP Images Online - WebP Optimizer & Converter"
-  description="Compress WebP images online or convert JPG/PNG to modern WebP format for fast web page load speed."
-  canonicalUrl="https://onlinecompressimage.com/compress-webp"
+  description="Compress WebP images or convert JPG/PNG photos to modern WebP format for faster page loads and better Core Web Vitals."
+  canonicalUrl="https://onlinecompressimage.com/compress-webp/"
 >
-  <HeroSection 
+  <HeroSection
     headline="Compress WebP Images Online"
-    subheading="Optimize WebP files for maximum web performance. Convert photos to WebP format with custom KB target sizes."
-    format="webp"
+    subheading="Optimize WebP files for web performance or convert JPG and PNG images to WebP with custom KB target sizes."
+    format="image/webp"
   />
-  <FeatureGrid />
-  <WorkflowSection />
-  <FAQSection />
+  <PageGuide {...pageGuides['webp']} />
 </Layout>

@@ -1,26 +1,26 @@
 ---
 const sizeLinks = [
-  { href: "/compress-to-50kb", label: "Compress to 50KB" },
-  { href: "/compress-to-100kb", label: "Compress to 100KB" },
-  { href: "/compress-to-200kb", label: "Compress to 200KB" },
-  { href: "/compress-to-500kb", label: "Compress to 500KB" },
-  { href: "/compress-to-1mb", label: "Compress to 1MB" },
+  { href: "/compress-to-50kb/", label: "Compress to 50KB" },
+  { href: "/compress-to-100kb/", label: "Compress to 100KB" },
+  { href: "/compress-to-200kb/", label: "Compress to 200KB" },
+  { href: "/compress-to-500kb/", label: "Compress to 500KB" },
+  { href: "/compress-to-1mb/", label: "Compress to 1MB" },
 ];
 
 const formatLinks = [
-  { href: "/compress-jpg", label: "Compress JPG / JPEG" },
-  { href: "/compress-png", label: "Compress PNG" },
-  { href: "/compress-webp", label: "Compress WebP" },
-  { href: "/compress-avif", label: "Compress AVIF" },
-  { href: "/image-format-converter", label: "Format Converter" },
+  { href: "/compress-jpg/", label: "Compress JPG / JPEG" },
+  { href: "/compress-png/", label: "Compress PNG" },
+  { href: "/compress-webp/", label: "Compress WebP" },
+  { href: "/compress-avif/", label: "Compress AVIF" },
+  { href: "/image-format-converter/", label: "Format Converter" },
 ];
 
 const featureLinks = [
-  { href: "/compress-zip", label: "Compress ZIP File" },
-  { href: "/zip-image-compressor", label: "ZIP Image Compressor" },
-  { href: "/bulk-image-compressor", label: "Bulk Image Compressor" },
-  { href: "/image-resizer", label: "Image Resizer" },
-  { href: "/faq", label: "Frequently Asked Questions" },
+  { href: "/compress-zip/", label: "Compress ZIP File" },
+  { href: "/zip-image-compressor/", label: "ZIP Image Compressor" },
+  { href: "/bulk-image-compressor/", label: "Bulk Image Compressor" },
+  { href: "/image-resizer/", label: "Image Resizer" },
+  { href: "/faq/", label: "Frequently Asked Questions" },
 ];
 ---
 
@@ -87,11 +87,10 @@ const featureLinks = [
     <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-surface-500">
       <p>© Vivek Singh {new Date().getFullYear()} onlinecompressimage.com. All rights reserved.</p>
       <div class="flex items-center gap-6">
-        <span>Privacy First</span>
+        <a href="/about/" class="hover:text-white transition-colors">About</a>
+        <a href="/privacy/" class="hover:text-white transition-colors">Privacy Policy</a>
         <span>•</span>
-        <span>Zero Storage</span>
-        <span>•</span>
-        <span>Browser Canvas API</span>
+        <span>Zero File Storage</span>
       </div>
     </div>
 

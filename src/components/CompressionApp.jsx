@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Upload, FolderArchive, RefreshCw, Download, Zap, Settings2, Trash2, CheckCircle2, Loader2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import FileCard from './FileCard';
-import { compressSingleImage } from '../utils/compressorEngine';
+import { compressSingleImage, probeImageSize, generateThumbnailUrl } from '../utils/compressorEngine';
 import { processInputFiles, formatBytes } from '../utils/fileHandler';
 import { downloadAllAsZip } from '../utils/zipGenerator';
 
@@ -76,6 +76,34 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
   const uploadedSectionRef = useRef(null);
   const prevFilesLength = useRef(files.length);
   const isCancelledRef = useRef(false);
+  const filesRef = useRef(files);
+  const probeRunIdRef = useRef(0);
+
+  useEffect(() => {
+    filesRef.current = files;
+  }, [files]);
+
+  const revokeItemUrls = (item, includePreview = true) => {
+    if (!item) return;
+    if (item.compressedUrl && item.compressedUrl !== item.previewUrl) {
+      try { URL.revokeObjectURL(item.compressedUrl); } catch (_) {}
+    }
+    if (includePreview) {
+      if (item.previewUrl) {
+        try { URL.revokeObjectURL(item.previewUrl); } catch (_) {}
+      }
+      if (item.thumbnailUrl) {
+        try { URL.revokeObjectURL(item.thumbnailUrl); } catch (_) {}
+      }
+    }
+  };
+
+  // Cleanup all object URLs when component unmounts
+  useEffect(() => {
+    return () => {
+      filesRef.current.forEach((f) => revokeItemUrls(f, true));
+    };
+  }, []);
 
   useEffect(() => {
     if (files.length > 0 && prevFilesLength.current === 0) {
@@ -122,6 +150,24 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
     try {
       const parsedItems = await processInputFiles(fileList);
       setFiles((prev) => [...prev, ...parsedItems]);
+
+      // Generate lightweight 128px thumbnails in the background (off main thread)
+      // so FileCard never decodes full-res images inside 56x56px boxes.
+      (async () => {
+        for (const item of parsedItems) {
+          if (!item.file) continue;
+          const thumbUrl = await generateThumbnailUrl(item.file, 128);
+          if (!thumbUrl) continue;
+          const stillExists = filesRef.current.some((f) => f.id === item.id);
+          if (!stillExists) {
+            URL.revokeObjectURL(thumbUrl);
+            continue;
+          }
+          setFiles((prev) =>
+            prev.map((f) => (f.id === item.id ? { ...f, thumbnailUrl: thumbUrl } : f))
+          );
+        }
+      })();
     } catch (err) {
       console.error("Error processing files:", err);
     } finally {
@@ -129,150 +175,121 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
     }
   };
 
-  // Live real-time probe to measure exact canvas compression ratio and match expected output accurately
+  // Fast, non-blocking live estimate probe for pending files only.
+  // - Skips when compressing or when all files are already compressed (prevents double compression).
+  // - Skips in targetSize mode (output size is already known without encoding).
+  // - Skips for AVIF (software AVIF encoding is too slow for live slider feedback).
+  const pendingCount = files.filter((f) => f.status !== 'success').length;
   useEffect(() => {
-    if (files.length === 0 || isProcessing) return;
+    if (files.length === 0 || pendingCount === 0 || isProcessing) return;
+    if (mode === 'targetSize' || format === 'image/avif') return;
 
-    let isMounted = true;
+    const currentProbeId = ++probeRunIdRef.current;
+    let cancelled = false;
+
     const probeTimer = setTimeout(async () => {
-      const targetKbToUse = mode === 'targetSize' ? presetKb : null;
+      const pendingFiles = filesRef.current.filter((f) => f.status !== 'success' && f.file);
+      if (pendingFiles.length === 0 || cancelled || currentProbeId !== probeRunIdRef.current) return;
 
-      // Sample representative files (up to 3 files) for instant, lag-free probing
-      const sampleFiles = files.slice(0, Math.min(3, files.length));
-      let totalSampleOriginal = 0;
-      let totalSampleCompressed = 0;
-      const probedResultsMap = {};
+      const sampleFile = pendingFiles[0];
+      const probeResult = await probeImageSize(sampleFile, {
+        quality: quality / 100,
+        format,
+        scalePercent,
+      });
 
-      for (const f of sampleFiles) {
-        if (!isMounted) break;
-        try {
-          const probeResult = await compressSingleImage(f, {
-            targetSizeKB: targetKbToUse,
-            quality: quality / 100,
-            format,
-            scalePercent,
-          });
-          totalSampleOriginal += (f.originalSize || 1);
-          totalSampleCompressed += (probeResult.compressedSize || f.originalSize);
-          probedResultsMap[f.id] = probeResult;
-          // Yield to main event loop
-          await new Promise(r => setTimeout(r, 10));
-        } catch (e) {
-          // ignore
-        }
-      }
+      if (cancelled || currentProbeId !== probeRunIdRef.current || !probeResult) return;
 
-      if (!isMounted) return;
+      const sampleOriginal = sampleFile.originalSize || 1;
+      const computedRatio = probeResult.estimatedSize / sampleOriginal;
 
-      const computedRatio = totalSampleOriginal > 0
-        ? totalSampleCompressed / totalSampleOriginal
-        : null;
-
-      // Update all files with real probed estimates
       setFiles((prev) =>
         prev.map((item) => {
-          if (probedResultsMap[item.id]) {
-            return {
-              ...item,
-              estimatedSize: probedResultsMap[item.id].compressedSize,
-              probedResult: probedResultsMap[item.id]
-            };
+          if (item.status === 'success') return item;
+          if (item.id === sampleFile.id) {
+            return { ...item, estimatedSize: probeResult.estimatedSize };
           }
-          if (computedRatio !== null) {
-            const estimatedBytes = Math.min(
-              item.originalSize,
-              Math.max(1024, Math.round(item.originalSize * computedRatio))
-            );
-            return {
-              ...item,
-              estimatedSize: estimatedBytes
-            };
-          }
-          return item;
+          const estimatedBytes = Math.min(
+            item.originalSize,
+            Math.max(1024, Math.round(item.originalSize * computedRatio))
+          );
+          return { ...item, estimatedSize: estimatedBytes };
         })
       );
-    }, 150);
+    }, 400);
 
     return () => {
-      isMounted = false;
+      cancelled = true;
       clearTimeout(probeTimer);
     };
-  }, [quality, format, scalePercent, mode, presetKb, files.length, isProcessing]);
+  }, [quality, format, scalePercent, mode, presetKb, files.length, pendingCount, isProcessing]);
 
-  // Run Compression for all pending files
+  // Run Compression for all pending files (runs off main thread via Web Worker when supported)
   const runCompression = async () => {
     if (files.length === 0 || isProcessing) return;
 
     isCancelledRef.current = false;
+    probeRunIdRef.current++; // cancel any pending probe result
     setIsProcessing(true);
     setProgress(0);
 
-    const updatedFiles = [...files];
+    const snapshot = [...filesRef.current];
     const targetKbToUse = mode === 'targetSize' ? presetKb : null;
 
-    for (let i = 0; i < updatedFiles.length; i++) {
+    for (let i = 0; i < snapshot.length; i++) {
       if (isCancelledRef.current) {
         setIsProcessing(false);
         return;
       }
 
-      const current = updatedFiles[i];
-      updatedFiles[i] = { ...current, status: 'processing' };
-      setFiles([...updatedFiles]);
+      const current = snapshot[i];
+      setFiles((prev) =>
+        prev.map((f) => (f.id === current.id ? { ...f, status: 'processing' } : f))
+      );
 
       try {
-        let compressedResult;
-        if (current.probedResult && current.probedResult.status === 'success') {
-          compressedResult = current.probedResult;
-        } else {
-          compressedResult = await compressSingleImage(current, {
-            targetSizeKB: targetKbToUse,
-            quality: quality / 100,
-            format,
-            scalePercent,
-          });
-        }
+        const compressedResult = await compressSingleImage(current, {
+          targetSizeKB: targetKbToUse,
+          quality: quality / 100,
+          format,
+          scalePercent,
+        });
 
         if (isCancelledRef.current) {
+          revokeItemUrls({ compressedUrl: compressedResult.compressedUrl, previewUrl: current.previewUrl }, false);
           setIsProcessing(false);
           return;
         }
 
-        // Micro delay for smooth progress rendering
-        await new Promise((r) => setTimeout(r, 60));
-
-        if (isCancelledRef.current) {
-          setIsProcessing(false);
-          return;
-        }
-
-        updatedFiles[i] = {
-          ...current,
-          ...compressedResult,
-          status: 'success'
-        };
+        // Revoke any previous compressed URL for this item before storing the new one
+        setFiles((prev) =>
+          prev.map((f) => {
+            if (f.id !== current.id) return f;
+            revokeItemUrls(f, false);
+            return {
+              ...f,
+              ...compressedResult,
+              thumbnailUrl: f.thumbnailUrl || compressedResult.thumbnailUrl,
+              status: 'success',
+            };
+          })
+        );
       } catch (err) {
         if (isCancelledRef.current) {
           setIsProcessing(false);
           return;
         }
         console.error("Compression error for file:", current.name, err);
-        updatedFiles[i] = { ...current, status: 'error' };
+        setFiles((prev) =>
+          prev.map((f) => (f.id === current.id ? { ...f, status: 'error' } : f))
+        );
       }
 
-      if (isCancelledRef.current) {
-        setIsProcessing(false);
-        return;
-      }
-
-      const percent = Math.round(((i + 1) / updatedFiles.length) * 100);
+      const percent = Math.round(((i + 1) / snapshot.length) * 100);
       setProgress(percent);
-      setFiles([...updatedFiles]);
     }
 
     if (!isCancelledRef.current) {
-      // Keep progress visible at 100%
-      await new Promise((r) => setTimeout(r, 150));
       setIsProcessing(false);
 
       // Trigger celebratory confetti if any file was compressed successfully
@@ -287,13 +304,21 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
   };
 
   const removeFile = (id) => {
-    setFiles((prev) => prev.filter((f) => f.id !== id));
+    setFiles((prev) => {
+      const target = prev.find((f) => f.id === id);
+      if (target) revokeItemUrls(target, true);
+      return prev.filter((f) => f.id !== id);
+    });
   };
 
   const clearAll = () => {
     isCancelledRef.current = true;
+    probeRunIdRef.current++;
     setIsProcessing(false);
-    setFiles([]);
+    setFiles((prev) => {
+      prev.forEach((f) => revokeItemUrls(f, true));
+      return [];
+    });
     setProgress(0);
   };
 
@@ -371,16 +396,21 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
   const handleSettingChange = (changeFn) => {
     changeFn();
     setProgress(0);
+    probeRunIdRef.current++;
     if (hasSuccessFiles) {
-      setFiles(prev => prev.map(f => ({
-        ...f,
-        status: 'pending',
-        probedResult: null,
-        estimatedSize: null,
-        compressedBlob: null,
-        compressedSize: null,
-        compressedUrl: null
-      })));
+      setFiles((prev) =>
+        prev.map((f) => {
+          revokeItemUrls(f, false);
+          return {
+            ...f,
+            status: 'pending',
+            estimatedSize: null,
+            compressedBlob: null,
+            compressedSize: null,
+            compressedUrl: null,
+          };
+        })
+      );
     }
   };
 
@@ -655,7 +685,27 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
 
           </div>
 
-          {/* Compressed Batch Result Banner: Visible as soon as compression starts, with button ready once all finish */}
+
+          {/* Cards Stack List */}
+          <div className="flex flex-col gap-2.5">
+            {files.map((file) => {
+              const estimate = calculateEstimate(file);
+              const fileWithEstimate = {
+                ...file,
+                estimatedOutputText: estimate.estText,
+                estimatedSavedText: estimate.estSavedText
+              };
+
+              return (
+                <FileCard 
+                  key={file.id} 
+                  item={fileWithEstimate} 
+                  onRemove={removeFile} 
+                />
+              );
+            })}
+          </div>
+             {/* Compressed Batch Result Banner: Visible as soon as compression starts, with button ready once all finish */}
           {successCount > 0 && (
             <div className="bg-success-50 dark:bg-emerald-950/30 border border-success/20 dark:border-emerald-800/40 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fade-in transition-colors">
               <div className="flex items-center gap-3">
@@ -698,27 +748,6 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
               )}
             </div>
           )}
-
-          {/* Cards Stack List */}
-          <div className="flex flex-col gap-2.5">
-            {files.map((file) => {
-              const estimate = calculateEstimate(file);
-              const fileWithEstimate = {
-                ...file,
-                estimatedOutputText: estimate.estText,
-                estimatedSavedText: estimate.estSavedText
-              };
-
-              return (
-                <FileCard 
-                  key={file.id} 
-                  item={fileWithEstimate} 
-                  onRemove={removeFile} 
-                />
-              );
-            })}
-          </div>
-
         </div>
       )}
 

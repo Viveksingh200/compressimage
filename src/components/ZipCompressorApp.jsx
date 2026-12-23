@@ -182,12 +182,14 @@ export default function ZipCompressorApp() {
     const downloadName = customZipName.trim() || 'compressed_archive.zip';
     const finalName = downloadName.toLowerCase().endsWith('.zip') ? downloadName : `${downloadName}.zip`;
 
+    const url = URL.createObjectURL(result.zipBlob);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(result.zipBlob);
+    link.href = url;
     link.download = finalName;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
 
   const handleReset = () => {

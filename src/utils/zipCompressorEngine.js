@@ -1,6 +1,8 @@
 import JSZip from 'jszip';
+import { optimizeBlobOffThread } from './compressorEngine.js';
 
 const IMAGE_EXTENSIONS = /\.(jpe?g|png|webp|avif|gif|bmp)$/i;
+const ALREADY_COMPRESSED_EXTENSIONS = /\.(jpe?g|png|webp|avif|gif|mp4|mov|avi|mkv|webm|mp3|aac|m4a|ogg|flac|zip|rar|7z|gz|bz2|pdf|docx|xlsx|pptx)$/i;
 
 export function getFileCategory(filename) {
   const ext = filename.split('.').pop()?.toLowerCase() || '';
@@ -14,8 +16,16 @@ export function getFileCategory(filename) {
   return 'file';
 }
 
+function getEntryUncompressedSize(entry) {
+  const data = entry?._data;
+  if (data && typeof data.uncompressedSize === 'number' && data.uncompressedSize >= 0) {
+    return data.uncompressedSize;
+  }
+  return null;
+}
+
 /**
- * Inspect an uploaded ZIP file and return structured entries.
+ * Inspect an uploaded ZIP file lazily without eagerly extracting every file into RAM.
  */
 export async function inspectZipArchive(zipFile) {
   const zip = new JSZip();
@@ -27,9 +37,15 @@ export async function inspectZipArchive(zipFile) {
     const entry = loadedZip.files[relativePath];
     if (entry.dir) continue; // Skip directory markers
 
-    // Get approximate size or read content length
-    const blob = await entry.async('blob');
-    const size = blob.size;
+    let size = getEntryUncompressedSize(entry);
+    let rawBlob = null;
+
+    // Fallback only if JSZip metadata does not provide uncompressedSize
+    if (size === null) {
+      rawBlob = await entry.async('blob');
+      size = rawBlob.size;
+    }
+
     totalUncompressedSize += size;
 
     const fileName = relativePath.split('/').pop() || relativePath;
@@ -43,8 +59,8 @@ export async function inspectZipArchive(zipFile) {
       size,
       isImage,
       category,
-      rawBlob: blob,
-      entry
+      rawBlob,
+      entry,
     });
   }
 
@@ -53,85 +69,19 @@ export async function inspectZipArchive(zipFile) {
     originalZipSize: zipFile.size,
     totalUncompressedSize,
     totalFiles: entries.length,
-    entries
+    entries,
   };
 }
 
 /**
- * Compresses an image blob using Canvas API.
- */
-async function optimizeImageBlob(blob, format = 'original', quality = 0.8, scalePercent = 100) {
-  return new Promise((resolve) => {
-    const img = new Image();
-    const url = URL.createObjectURL(blob);
-
-    img.onload = () => {
-      URL.revokeObjectURL(url);
-      try {
-        let width = img.naturalWidth || img.width;
-        let height = img.naturalHeight || img.height;
-
-        if (scalePercent < 100) {
-          const scale = scalePercent / 100;
-          width = Math.max(1, Math.round(width * scale));
-          height = Math.max(1, Math.round(height * scale));
-        }
-
-        const canvas = document.createElement('canvas');
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d', { alpha: true });
-
-        if (!ctx) {
-          return resolve({ blob, changed: false });
-        }
-
-        ctx.imageSmoothingEnabled = true;
-        ctx.imageSmoothingQuality = 'high';
-        ctx.drawImage(img, 0, 0, width, height);
-
-        let targetMime = blob.type || 'image/jpeg';
-        if (format === 'webp') {
-          targetMime = 'image/webp';
-        } else if (format === 'jpeg' || format === 'jpg') {
-          targetMime = 'image/jpeg';
-        }
-
-        canvas.toBlob(
-          (optimizedBlob) => {
-            if (optimizedBlob && optimizedBlob.size < blob.size) {
-              resolve({ blob: optimizedBlob, mimeType: targetMime, changed: true });
-            } else {
-              // If optimization did not reduce size, preserve original
-              resolve({ blob, changed: false });
-            }
-          },
-          targetMime,
-          quality
-        );
-      } catch (err) {
-        console.warn('Canvas optimization error:', err);
-        resolve({ blob, changed: false });
-      }
-    };
-
-    img.onerror = () => {
-      URL.revokeObjectURL(url);
-      resolve({ blob, changed: false });
-    };
-
-    img.src = url;
-  });
-}
-
-/**
- * Re-compresses the ZIP archive with selected strategy and maximum DEFLATE 9.
+ * Re-compresses the ZIP archive using the Web Worker for embedded images and
+ * smart per-file compression (STORE for already-compressed media, DEFLATE for compressible text/code/data).
  */
 export async function compressZipArchive(inspectedData, options = {}, onProgress = () => {}) {
   const {
     mode = 'smart', // 'smart' | 'lossless' | 'webp'
     imageQuality = 80, // 10 to 100
-    scalePercent = 100 // 25 to 100
+    scalePercent = 100, // 25 to 100
   } = options;
 
   const newZip = new JSZip();
@@ -140,24 +90,29 @@ export async function compressZipArchive(inspectedData, options = {}, onProgress
   const fileStats = [];
 
   const qualityRatio = Math.max(0.1, Math.min(1.0, imageQuality / 100));
+  const deflateLevel = mode === 'lossless' ? 9 : 6;
 
   for (let i = 0; i < total; i++) {
     const item = entries[i];
-    const progressPercent = Math.round(((i + 1) / total) * 90);
+    const progressPercent = Math.round(((i + 1) / total) * 85);
     onProgress(progressPercent, item.fileName);
 
-    let outputBlob = item.rawBlob;
+    // Lazily read entry blob only when compressing it
+    const sourceBlob = item.rawBlob || (item.entry ? await item.entry.async('blob') : null);
+    if (!sourceBlob) continue;
+
+    let outputBlob = sourceBlob;
     let outputPath = item.relativePath;
     let isOptimized = false;
+    const originalItemSize = sourceBlob.size;
 
     if (item.isImage && (mode === 'smart' || mode === 'webp')) {
       const targetFormat = mode === 'webp' ? 'webp' : 'original';
-      const result = await optimizeImageBlob(
-        item.rawBlob,
-        targetFormat,
-        qualityRatio,
-        scalePercent
-      );
+      const result = await optimizeBlobOffThread(sourceBlob, {
+        format: targetFormat,
+        quality: qualityRatio,
+        scalePercent,
+      });
 
       if (result.changed) {
         outputBlob = result.blob;
@@ -168,36 +123,33 @@ export async function compressZipArchive(inspectedData, options = {}, onProgress
       }
     }
 
-    newZip.file(outputPath, outputBlob);
+    // Use STORE for already-compressed binary formats (images, video, audio, archives, etc.)
+    // so JSZip doesn't burn CPU on DEFLATE for ~0% savings.
+    const isAlreadyCompressed = ALREADY_COMPRESSED_EXTENSIONS.test(outputPath);
+    newZip.file(outputPath, outputBlob, {
+      compression: isAlreadyCompressed ? 'STORE' : 'DEFLATE',
+      compressionOptions: isAlreadyCompressed ? undefined : { level: deflateLevel },
+    });
 
     fileStats.push({
       relativePath: outputPath,
       fileName: outputPath.split('/').pop() || outputPath,
-      originalSize: item.size,
+      originalSize: originalItemSize,
       newSize: outputBlob.size,
       category: item.category,
       isImage: item.isImage,
       isOptimized,
-      savedBytes: Math.max(0, item.size - outputBlob.size),
-      savedPercent: item.size > 0 ? Math.round(((item.size - outputBlob.size) / item.size) * 100) : 0
+      savedBytes: Math.max(0, originalItemSize - outputBlob.size),
+      savedPercent:
+        originalItemSize > 0 ? Math.round(((originalItemSize - outputBlob.size) / originalItemSize) * 100) : 0,
     });
-
-    // Keep event loop responsive
-    if (i % 3 === 0) {
-      await new Promise((r) => setTimeout(r, 0));
-    }
   }
 
-  onProgress(95, 'Building final DEFLATE archive...');
+  onProgress(90, 'Building final ZIP archive...');
 
-  // Generate ultra-compressed ZIP archive with DEFLATE level 9
   const compressedZipBlob = await newZip.generateAsync(
     {
       type: 'blob',
-      compression: 'DEFLATE',
-      compressionOptions: {
-        level: 9
-      }
     },
     (metadata) => {
       const genProgress = 90 + Math.round((metadata.percent / 100) * 10);
@@ -219,6 +171,6 @@ export async function compressZipArchive(inspectedData, options = {}, onProgress
     savedBytes,
     savedPercent,
     totalFiles: entries.length,
-    fileStats
+    fileStats,
   };
 }

@@ -28,6 +28,7 @@ export default function FileCard({ item, onRemove }) {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
 
   return (
@@ -45,8 +46,10 @@ export default function FileCard({ item, onRemove }) {
           >
             {item.previewUrl ? (
               <img 
-                src={item.compressedUrl || item.previewUrl} 
+                src={item.thumbnailUrl || item.compressedUrl || item.previewUrl} 
                 alt={item.name} 
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-cover"
               />
             ) : (

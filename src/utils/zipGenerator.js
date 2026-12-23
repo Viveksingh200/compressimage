@@ -5,7 +5,7 @@ export async function downloadAllAsZip(fileItems, zipFilename = 'compressed_imag
 
   for (const item of fileItems) {
     if (!item.compressedBlob) continue;
-    
+
     let fileName = item.name;
     // Update file extension if format changed
     if (item.outputFormat) {
@@ -20,23 +20,27 @@ export async function downloadAllAsZip(fileItems, zipFilename = 'compressed_imag
     }
 
     // Add prefix to avoid overwriting
-    const nameInZip = item.isFromZip ? `${item.zipName ? item.zipName.replace('.zip', '') + '/' : ''}${fileName}` : `compressed_${fileName}`;
-    zip.file(nameInZip, item.compressedBlob);
+    const nameInZip = item.isFromZip
+      ? `${item.zipName ? item.zipName.replace('.zip', '') + '/' : ''}${fileName}`
+      : `compressed_${fileName}`;
+
+    // Images (JPG/PNG/WebP/AVIF) are already compressed; STORE is instant and avoids
+    // wasting CPU with DEFLATE level 9 for virtually zero extra size reduction.
+    zip.file(nameInZip, item.compressedBlob, { compression: 'STORE' });
   }
 
   const content = await zip.generateAsync({
     type: 'blob',
-    compression: 'DEFLATE',
-    compressionOptions: {
-      level: 9
-    }
+    compression: 'STORE',
   });
-  
-  // Trigger file download in browser
+
+  // Trigger file download in browser and clean up the object URL
+  const url = URL.createObjectURL(content);
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(content);
+  link.href = url;
   link.download = zipFilename;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
 }

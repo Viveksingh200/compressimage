@@ -41,6 +41,7 @@ export async function processInputFiles(fileList) {
               originalSize: extractedFile.size,
               type: extractedFile.type || mimeType,
               previewUrl,
+              status: 'pending',
               isFromZip: true,
               zipName: file.name,
               relativePath
@@ -64,6 +65,7 @@ export async function processInputFiles(fileList) {
         originalSize: file.size,
         type: file.type || 'image/jpeg',
         previewUrl,
+        status: 'pending',
         isFromZip: false
       });
     }

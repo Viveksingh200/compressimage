@@ -120,12 +120,26 @@ export default function FileCard({ item, onRemove }) {
 
           {item.status === 'pending' && (
             <div className="flex flex-col items-start sm:items-end">
-              <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/40 px-3 py-1 rounded-lg border border-brand-100 dark:border-brand-900/60">
-                <span>Target: ~{item.estimatedOutputText || '100 KB'}</span>
-              </div>
-              <span className="text-xs text-surface-500 dark:text-surface-400 mt-0.5 font-medium">
-                Est. saved: ~{item.estimatedSavedText || '90%'}
-              </span>
+              {item.isCalculatingEstimate ? (
+                <>
+                  <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/40 px-3 py-1 rounded-lg border border-brand-100 dark:border-brand-900/60">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Calculating...</span>
+                  </div>
+                  <span className="text-xs text-surface-500 dark:text-surface-400 mt-0.5 font-medium">
+                    Measuring output size
+                  </span>
+                </>
+              ) : (
+                <>
+                  <div className="flex items-center gap-1.5 text-xs sm:text-sm font-bold text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/40 px-3 py-1 rounded-lg border border-brand-100 dark:border-brand-900/60 tabular-nums">
+                    <span>Target: {item.isExactEstimate ? '' : '~'}{item.estimatedOutputText}</span>
+                  </div>
+                  <span className="text-xs text-surface-500 dark:text-surface-400 mt-0.5 font-medium tabular-nums">
+                    Est. saved: {item.isExactEstimate ? '' : '~'}{item.estimatedSavedText}
+                  </span>
+                </>
+              )}
             </div>
           )}
 

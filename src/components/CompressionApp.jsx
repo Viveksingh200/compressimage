@@ -2,7 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { Upload, FolderArchive, RefreshCw, Download, Zap, Settings2, Trash2, CheckCircle2, Loader2 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import FileCard from './FileCard';
-import { compressSingleImage, probeImageSize, generateThumbnailUrl } from '../utils/compressorEngine';
+import { compressSingleImage, generateThumbnailUrl } from '../utils/compressorEngine';
 import { processInputFiles, formatBytes } from '../utils/fileHandler';
 import { downloadAllAsZip } from '../utils/zipGenerator';
 
@@ -12,6 +12,23 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
   const [progress, setProgress] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+
+  // Exact Custom Quality -> target file-size ratio mapping:
+  //   80% quality  => exactly 50% (half) of the original image size
+  //   5%  -> 80%   => scales linearly from ~3.1% -> 50%  ((q / 80) * 0.50)
+  //   80% -> 95%   => scales linearly from 50%   -> 95%  (0.50 + ((q - 80) / 15) * 0.45)
+  const getQualityTargetRatio = (qPercent) => {
+    const q = Math.max(5, Math.min(95, Number(qPercent) || 80));
+    if (q <= 80) {
+      return (q / 80) * 0.50;
+    }
+    return 0.50 + ((q - 80) / 15) * 0.45;
+  };
+
+  const getQualityTargetBytes = (originalSize, qPercent) => {
+    if (!originalSize || originalSize <= 0) return 0;
+    return Math.min(originalSize, Math.max(1024, Math.round(originalSize * getQualityTargetRatio(qPercent))));
+  };
 
   // Helper to parse initial preset
   const parseInitialPreset = (preset) => {
@@ -77,7 +94,6 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
   const prevFilesLength = useRef(files.length);
   const isCancelledRef = useRef(false);
   const filesRef = useRef(files);
-  const probeRunIdRef = useRef(0);
 
   useEffect(() => {
     filesRef.current = files;
@@ -150,24 +166,6 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
     try {
       const parsedItems = await processInputFiles(fileList);
       setFiles((prev) => [...prev, ...parsedItems]);
-
-      // Generate lightweight 128px thumbnails in the background (off main thread)
-      // so FileCard never decodes full-res images inside 56x56px boxes.
-      (async () => {
-        for (const item of parsedItems) {
-          if (!item.file) continue;
-          const thumbUrl = await generateThumbnailUrl(item.file, 128);
-          if (!thumbUrl) continue;
-          const stillExists = filesRef.current.some((f) => f.id === item.id);
-          if (!stillExists) {
-            URL.revokeObjectURL(thumbUrl);
-            continue;
-          }
-          setFiles((prev) =>
-            prev.map((f) => (f.id === item.id ? { ...f, thumbnailUrl: thumbUrl } : f))
-          );
-        }
-      })();
     } catch (err) {
       console.error("Error processing files:", err);
     } finally {
@@ -175,66 +173,43 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
     }
   };
 
-  // Fast, non-blocking live estimate probe for pending files only.
-  // - Skips when compressing or when all files are already compressed (prevents double compression).
-  // - Skips in targetSize mode (output size is already known without encoding).
-  // - Skips for AVIF (software AVIF encoding is too slow for live slider feedback).
-  const pendingCount = files.filter((f) => f.status !== 'success').length;
+  // Generate lightweight 128px thumbnails when idle so FileCard doesn't decode full-res bitmaps.
+  const missingThumbCount = files.filter((f) => f.file && !f.thumbnailUrl).length;
   useEffect(() => {
-    if (files.length === 0 || pendingCount === 0 || isProcessing) return;
-    if (mode === 'targetSize' || format === 'image/avif') return;
+    if (missingThumbCount === 0 || isProcessing) return;
 
-    const currentProbeId = ++probeRunIdRef.current;
     let cancelled = false;
-
-    const probeTimer = setTimeout(async () => {
-      const pendingFiles = filesRef.current.filter((f) => f.status !== 'success' && f.file);
-      if (pendingFiles.length === 0 || cancelled || currentProbeId !== probeRunIdRef.current) return;
-
-      const sampleFile = pendingFiles[0];
-      const probeResult = await probeImageSize(sampleFile, {
-        quality: quality / 100,
-        format,
-        scalePercent,
-      });
-
-      if (cancelled || currentProbeId !== probeRunIdRef.current || !probeResult) return;
-
-      const sampleOriginal = sampleFile.originalSize || 1;
-      const computedRatio = probeResult.estimatedSize / sampleOriginal;
-
-      setFiles((prev) =>
-        prev.map((item) => {
-          if (item.status === 'success') return item;
-          if (item.id === sampleFile.id) {
-            return { ...item, estimatedSize: probeResult.estimatedSize };
-          }
-          const estimatedBytes = Math.min(
-            item.originalSize,
-            Math.max(1024, Math.round(item.originalSize * computedRatio))
-          );
-          return { ...item, estimatedSize: estimatedBytes };
-        })
-      );
-    }, 400);
+    const timer = setTimeout(async () => {
+      const targets = filesRef.current.filter((f) => f.file && !f.thumbnailUrl);
+      for (const item of targets) {
+        if (cancelled) return;
+        const thumbUrl = await generateThumbnailUrl(item.file, 128);
+        if (!thumbUrl) continue;
+        if (cancelled || !filesRef.current.some((f) => f.id === item.id)) {
+          URL.revokeObjectURL(thumbUrl);
+          continue;
+        }
+        setFiles((prev) =>
+          prev.map((f) => (f.id === item.id ? { ...f, thumbnailUrl: thumbUrl } : f))
+        );
+      }
+    }, 150);
 
     return () => {
       cancelled = true;
-      clearTimeout(probeTimer);
+      clearTimeout(timer);
     };
-  }, [quality, format, scalePercent, mode, presetKb, files.length, pendingCount, isProcessing]);
+  }, [missingThumbCount, isProcessing]);
 
   // Run Compression for all pending files (runs off main thread via Web Worker when supported)
   const runCompression = async () => {
     if (files.length === 0 || isProcessing) return;
 
     isCancelledRef.current = false;
-    probeRunIdRef.current++; // cancel any pending probe result
     setIsProcessing(true);
     setProgress(0);
 
     const snapshot = [...filesRef.current];
-    const targetKbToUse = mode === 'targetSize' ? presetKb : null;
 
     for (let i = 0; i < snapshot.length; i++) {
       if (isCancelledRef.current) {
@@ -248,8 +223,15 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
       );
 
       try {
+        // In targetSize mode use presetKb; in Custom Quality mode derive exact target KB
+        // from the quality slider (where 80% = exactly 50% / half of the original image size).
+        const targetKbForFile =
+          mode === 'targetSize'
+            ? presetKb
+            : getQualityTargetBytes(current.originalSize || 0, quality) / 1024;
+
         const compressedResult = await compressSingleImage(current, {
-          targetSizeKB: targetKbToUse,
+          targetSizeKB: targetKbForFile,
           quality: quality / 100,
           format,
           scalePercent,
@@ -313,7 +295,6 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
 
   const clearAll = () => {
     isCancelledRef.current = true;
-    probeRunIdRef.current++;
     setIsProcessing(false);
     setFiles((prev) => {
       prev.forEach((f) => revokeItemUrls(f, true));
@@ -322,96 +303,81 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
     setProgress(0);
   };
 
-  // Compute Estimated Target Output Size (KB/MB) for loaded files
+  // Compute exact Expected Output Size (0ms live!) for loaded files:
+  // - targetSize mode: capped at presetKb
+  // - quality mode: 80% quality = exactly 50% (half) of original image size, scaling smoothly across 5%–95%
   const calculateEstimate = (file) => {
-    if (!file) return { estBytes: 0, estText: '0 KB', estSavedText: '0 KB (0% saved)' };
+    if (!file) {
+      return { estBytes: 0, estText: '0 KB', estSavedText: '0 KB (0% saved)', hasMeasurement: true, isExact: true };
+    }
     const fileOriginalSize = file.originalSize || 0;
 
-    // 1. If file is already successfully compressed, expected output is exact actual output!
     if (file.status === 'success' && file.compressedSize) {
       const saved = Math.max(0, fileOriginalSize - file.compressedSize);
       const percent = fileOriginalSize > 0 ? Math.round((saved / fileOriginalSize) * 100) : 0;
       return {
         estBytes: file.compressedSize,
         estText: formatBytes(file.compressedSize),
-        estSavedText: `${formatBytes(saved)} (${percent}% saved)`
+        estSavedText: `${formatBytes(saved)} (${percent}% saved)`,
+        hasMeasurement: true,
+        isExact: true,
       };
     }
 
-    // 2. If live probed real size is available, use exact probed size!
-    if (file.estimatedSize) {
-      const estBytes = Math.min(fileOriginalSize, file.estimatedSize);
-      const estSaved = Math.max(0, fileOriginalSize - estBytes);
-      const estPercent = fileOriginalSize > 0 ? Math.round((estSaved / fileOriginalSize) * 100) : 0;
-      return {
-        estBytes,
-        estText: formatBytes(estBytes),
-        estSavedText: `${formatBytes(estSaved)} (${estPercent}% saved)`
-      };
-    }
-
-    // 3. Fallback calculation while initial probe is running
-    let estBytes = 0;
-    if (mode === 'targetSize') {
-      const targetBytes = presetKb * 1024;
-      estBytes = Math.min(fileOriginalSize, targetBytes);
-    } else {
-      const q = quality / 100;
-      const s = scalePercent / 100;
-      const baseRatio = Math.max(0.05, Math.min(0.95, (0.06 + Math.pow(q, 2.5) * 0.35) * s));
-      estBytes = Math.min(fileOriginalSize, Math.max(1024, Math.round(fileOriginalSize * baseRatio)));
-    }
-
+    const estBytes =
+      mode === 'targetSize'
+        ? Math.min(fileOriginalSize, presetKb * 1024)
+        : getQualityTargetBytes(fileOriginalSize, quality);
     const estSaved = Math.max(0, fileOriginalSize - estBytes);
     const estPercent = fileOriginalSize > 0 ? Math.round((estSaved / fileOriginalSize) * 100) : 0;
     return {
       estBytes,
       estText: formatBytes(estBytes),
-      estSavedText: `${formatBytes(estSaved)} (${estPercent}% saved)`
+      estSavedText: `${formatBytes(estSaved)} (${estPercent}% saved)`,
+      hasMeasurement: true,
+      isExact: true,
     };
   };
 
   const hasSuccessFiles = files.some(f => f.status === 'success');
   const successCount = files.filter((f) => f.status === 'success').length;
 
-  // Overall Stats
+  // Overall Stats (use live target size for still-pending files during batch compression)
   const totalOriginalSize = files.reduce((acc, f) => acc + (f.originalSize || 0), 0);
-  const totalCompressedSize = files.reduce((acc, f) => acc + (f.compressedSize || f.originalSize || 0), 0);
-  const totalSavedBytes = Math.max(0, totalOriginalSize - totalCompressedSize);
-  const totalSavedPercent = totalOriginalSize > 0 
-    ? Math.round((totalSavedBytes / totalOriginalSize) * 100) 
-    : 0;
+  const fileEstimates = files.map((f) => calculateEstimate(f));
 
-  // Compute live estimated bytes dynamically from real probed sizes
-  const totalEstimatedOutputBytes = files.reduce((acc, f) => {
-    return acc + calculateEstimate(f).estBytes;
-  }, 0);
-
+  const totalEstimatedOutputBytes = fileEstimates.reduce((acc, e) => acc + e.estBytes, 0);
   const totalEstimatedSavedBytes = Math.max(0, totalOriginalSize - totalEstimatedOutputBytes);
-  const totalEstimatedSavedPercent = totalOriginalSize > 0 
-    ? Math.round((totalEstimatedSavedBytes / totalOriginalSize) * 100) 
+  const totalEstimatedSavedPercent = totalOriginalSize > 0
+    ? Math.round((totalEstimatedSavedBytes / totalOriginalSize) * 100)
     : 0;
 
-  // Helper to update settings and enable live estimation & re-compression
+  const totalCompressedSize = files.reduce((acc, f, idx) => {
+    if (f.status === 'success' && f.compressedSize) return acc + f.compressedSize;
+    return acc + fileEstimates[idx].estBytes;
+  }, 0);
+  const totalSavedBytes = Math.max(0, totalOriginalSize - totalCompressedSize);
+  const totalSavedPercent = totalOriginalSize > 0
+    ? Math.round((totalSavedBytes / totalOriginalSize) * 100)
+    : 0;
+
+  // Helper to update settings instantaneously
   const handleSettingChange = (changeFn) => {
     changeFn();
     setProgress(0);
-    probeRunIdRef.current++;
-    if (hasSuccessFiles) {
-      setFiles((prev) =>
-        prev.map((f) => {
-          revokeItemUrls(f, false);
-          return {
-            ...f,
-            status: 'pending',
-            estimatedSize: null,
-            compressedBlob: null,
-            compressedSize: null,
-            compressedUrl: null,
-          };
-        })
-      );
-    }
+    setFiles((prev) => {
+      if (!prev.some((f) => f.status === 'success')) return prev;
+      return prev.map((f) => {
+        revokeItemUrls(f, false);
+        return {
+          ...f,
+          status: 'pending',
+          compressedBlob: null,
+          compressedSize: null,
+          compressedUrl: null,
+        };
+      });
+    });
   };
 
   return (
@@ -637,11 +603,14 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                   </>
                 ) : (
                   <>
-                    <p className="font-bold text-surface-900 dark:text-white text-sm sm:text-base">
-                      Original Size: <span className="text-surface-600 dark:text-surface-400 font-semibold">{formatBytes(totalOriginalSize)}</span> → Expected Output: <span className="text-brand-600 dark:text-brand-400 font-extrabold">{formatBytes(totalEstimatedOutputBytes)}</span>
+                    <p className="font-bold text-surface-900 dark:text-white text-sm sm:text-base flex flex-wrap items-center gap-1.5">
+                      <span>Original Size: <span className="text-surface-600 dark:text-surface-400 font-semibold">{formatBytes(totalOriginalSize)}</span> → Expected Output:</span>
+                      <span className="text-brand-600 dark:text-brand-400 font-extrabold tabular-nums">
+                        {formatBytes(totalEstimatedOutputBytes)}
+                      </span>
                     </p>
-                    <p className="text-xs sm:text-sm text-surface-600 dark:text-surface-400">
-                      You will save approx. <strong className="text-success-600 dark:text-success font-bold">{formatBytes(totalEstimatedSavedBytes)}</strong> ({totalEstimatedSavedPercent}% smaller)
+                    <p className="text-xs sm:text-sm text-surface-600 dark:text-surface-400 tabular-nums">
+                      You will save <strong className="text-success-600 dark:text-success font-bold">{formatBytes(totalEstimatedSavedBytes)}</strong> ({totalEstimatedSavedPercent}% smaller)
                     </p>
                   </>
                 )}
@@ -688,12 +657,14 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
 
           {/* Cards Stack List */}
           <div className="flex flex-col gap-2.5">
-            {files.map((file) => {
-              const estimate = calculateEstimate(file);
+            {files.map((file, idx) => {
+              const estimate = fileEstimates[idx] || calculateEstimate(file);
               const fileWithEstimate = {
                 ...file,
                 estimatedOutputText: estimate.estText,
-                estimatedSavedText: estimate.estSavedText
+                estimatedSavedText: estimate.estSavedText,
+                isCalculatingEstimate: mode === 'quality' && !estimate.hasMeasurement,
+                isExactEstimate: estimate.isExact,
               };
 
               return (

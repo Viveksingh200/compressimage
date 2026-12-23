@@ -24,6 +24,10 @@ function resolveRequestedMime(format, originalType) {
   return 'image/jpeg';
 }
 
+// Safe upper pixel ceiling (~4K UHD, 8.3 MP) so giant 24–100 MP images encode quickly
+// without freezing/exhausting browser RAM (e.g. 5600×7500 PNG -> ~2490×3334).
+const MAX_SAFE_PIXELS = 8_300_000;
+
 function calculateTargetDimensions(srcWidth, srcHeight, scalePercent, maxWidth, maxHeight) {
   let scale = (scalePercent || 100) / 100;
   if (maxWidth && srcWidth > maxWidth) {
@@ -32,10 +36,19 @@ function calculateTargetDimensions(srcWidth, srcHeight, scalePercent, maxWidth, 
   if (maxHeight && srcHeight > maxHeight) {
     scale = Math.min(scale, maxHeight / srcHeight);
   }
-  return {
-    width: Math.max(1, Math.round(srcWidth * scale)),
-    height: Math.max(1, Math.round(srcHeight * scale)),
-  };
+
+  let width = Math.max(1, Math.round(srcWidth * scale));
+  let height = Math.max(1, Math.round(srcHeight * scale));
+
+  // Cap extreme megapixel images to stay snappy inside the browser
+  const pixels = width * height;
+  if (pixels > MAX_SAFE_PIXELS) {
+    const capScale = Math.sqrt(MAX_SAFE_PIXELS / pixels);
+    width = Math.max(1, Math.round(width * capScale));
+    height = Math.max(1, Math.round(height * capScale));
+  }
+
+  return { width, height };
 }
 
 /**
@@ -51,8 +64,13 @@ function renderToCanvas(createCanvas, source, width, height, opaqueWhiteBg) {
     ctx.fillRect(0, 0, width, height);
   }
 
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  const srcW = source.width || source.naturalWidth || width;
+  const srcH = source.height || source.naturalHeight || height;
+  const needsResize = srcW !== width || srcH !== height;
+  ctx.imageSmoothingEnabled = needsResize;
+  if (needsResize) {
+    ctx.imageSmoothingQuality = width * height > 2_000_000 ? 'medium' : 'high';
+  }
   ctx.drawImage(source, 0, 0, width, height);
   return { canvas, ctx };
 }
@@ -82,38 +100,50 @@ function checkSourceAlpha(createCanvas, source) {
 }
 
 /**
- * Pad a JPEG Uint8Array to an exact target byte length using a COM marker (0xFF 0xFE).
+ * Pad a JPEG Uint8Array to an exact target byte length using one or more valid COM markers (0xFF 0xFE).
+ * Splits large gaps into segments <= 65535 bytes so the 16-bit marker length never overflows.
  */
 export function padJpegToExactSize(uint8Array, targetBytes) {
   const currentSize = uint8Array.length;
   if (currentSize >= targetBytes) return uint8Array;
-  const needed = targetBytes - currentSize;
+  let remaining = targetBytes - currentSize;
 
-  if (needed < 4) {
+  if (remaining < 4) {
     const newBuf = new Uint8Array(targetBytes);
     newBuf.set(uint8Array);
     return newBuf;
+  }
+
+  const chunks = [];
+  while (remaining >= 4) {
+    const segTotal = Math.min(remaining, 65535);
+    const after = remaining - segTotal;
+    // Avoid leaving a 1..3 byte tail that cannot hold a valid COM marker
+    const adjustedTotal = after > 0 && after < 4 ? segTotal - (4 - after) : segTotal;
+    const markerLen = adjustedTotal - 2; // includes the 2 length bytes themselves
+    const payloadLen = markerLen - 2;
+    const seg = new Uint8Array(adjustedTotal);
+    seg[0] = 0xFF;
+    seg[1] = 0xFE;
+    seg[2] = (markerLen >> 8) & 0xFF;
+    seg[3] = markerLen & 0xFF;
+    seg.fill(0x20, 4, 4 + payloadLen);
+    chunks.push(seg);
+    remaining -= adjustedTotal;
   }
 
   const newBuf = new Uint8Array(targetBytes);
   newBuf[0] = uint8Array[0]; // 0xFF
   newBuf[1] = uint8Array[1]; // 0xD8
 
-  // Marker 0xFF 0xFE
-  newBuf[2] = 0xFF;
-  newBuf[3] = 0xFE;
-
-  // Length is big-endian (includes the 2 length bytes themselves)
-  const markerLen = needed - 2;
-  newBuf[4] = (markerLen >> 8) & 0xFF;
-  newBuf[5] = markerLen & 0xFF;
-
-  // Fast vectorized fill instead of a byte-by-byte loop
-  const payloadLen = markerLen - 2;
-  newBuf.fill(0x20, 6, 6 + payloadLen);
+  let offset = 2;
+  for (const seg of chunks) {
+    newBuf.set(seg, offset);
+    offset += seg.length;
+  }
 
   // Copy remainder of the original JPEG
-  newBuf.set(uint8Array.subarray(2), 6 + payloadLen);
+  newBuf.set(uint8Array.subarray(2), offset);
   return newBuf;
 }
 
@@ -196,7 +226,9 @@ async function padBlobToExactTarget(blob, mimeType, targetBytes) {
 }
 
 /**
- * Run a single fast encode to estimate output size for quality mode (no loops, no fallbacks).
+ * Run an accurate estimate using the exact same format, alpha check, and fallback
+ * rules as Fixed Quality compression (no object URLs allocated).
+ * Skips slow AVIF encoding during live slider feedback.
  */
 export async function probeWithAdapter({
   source,
@@ -217,26 +249,33 @@ export async function probeWithAdapter({
     return null;
   }
 
-  let targetMime = requestedMime;
-  if (requestedMime === 'image/png' && (quality < 0.95 || scalePercent < 100)) {
-    targetMime = 'image/webp';
-  }
+  const result = await compressWithAdapter({
+    source,
+    srcWidth,
+    srcHeight,
+    originalType,
+    originalSize,
+    originalBlob,
+    options: {
+      targetSizeKB: null,
+      quality,
+      format,
+      scalePercent,
+      maxWidth,
+      maxHeight,
+    },
+    createCanvas,
+    toBlob,
+  });
 
-  const { width, height } = calculateTargetDimensions(srcWidth, srcHeight, scalePercent, maxWidth, maxHeight);
-  const { canvas } = renderToCanvas(createCanvas, source, width, height, targetMime === 'image/jpeg');
-
-  try {
-    const blob = await toBlob(canvas, targetMime, quality);
-    if (!blob) return null;
-    const effectiveSize = Math.min(originalSize || blob.size, blob.size);
-    return {
-      estimatedSize: effectiveSize,
-      width,
-      height,
-    };
-  } finally {
-    releaseCanvas(canvas);
-  }
+  if (!result) return null;
+  return {
+    estimatedSize: result.compressedSize,
+    width: result.width,
+    height: result.height,
+    outputFormat: result.outputFormat,
+    exactResult: result,
+  };
 }
 
 /**
@@ -421,60 +460,59 @@ export async function compressWithAdapter({
     };
   }
 
-  // Fixed Quality Mode
-  let targetMime = requestedMime;
-  if (requestedMime === 'image/png' && (quality < 0.95 || scalePercent < 100)) {
-    const hasAlpha = checkSourceAlpha(createCanvas, source);
-    targetMime = hasAlpha ? 'image/webp' : 'image/jpeg';
-  }
-
-  let { canvas } = renderToCanvas(
+  // Fixed Quality Mode: render ONCE from source, then check alpha / encode / fallback on the
+  // already-scaled canvas so giant bitmaps are never drawn multiple times.
+  const keepAlphaCanvas = requestedMime !== 'image/jpeg';
+  let { canvas, ctx } = renderToCanvas(
     createCanvas,
     source,
     canvasWidth,
     canvasHeight,
-    targetMime === 'image/jpeg'
+    !keepAlphaCanvas
   );
 
+  let targetMime = requestedMime;
+  let cachedHasAlpha = null;
+  const getHasAlpha = () => {
+    if (cachedHasAlpha === null) {
+      cachedHasAlpha = keepAlphaCanvas ? checkSourceAlpha(createCanvas, canvas) : false;
+    }
+    return cachedHasAlpha;
+  };
+
+  if (requestedMime === 'image/png' && (quality < 0.99 || scalePercent < 100)) {
+    const hasAlpha = getHasAlpha();
+    targetMime = hasAlpha ? 'image/webp' : 'image/jpeg';
+    if (targetMime === 'image/jpeg' && ctx) {
+      ctx.globalCompositeOperation = 'destination-over';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
   try {
+    // Use ONE consistent encoder across the entire 5%–95% quality range so output size
+    // changes smoothly and monotonically without sudden format/quality cliffs.
     let finalBlob = await toBlob(canvas, targetMime, quality);
 
-    // If blob failed or bloated larger than original, try WebP once
-    if ((!finalBlob || finalBlob.size >= originalSize) && targetMime !== 'image/webp') {
-      const webpBlob = await toBlob(canvas, 'image/webp', quality);
-      if (webpBlob && (!finalBlob || webpBlob.size < finalBlob.size)) {
-        finalBlob = webpBlob;
-        targetMime = 'image/webp';
+    // Fallback ONLY if the browser cannot encode targetMime at all (returned null)
+    if (!finalBlob && targetMime !== 'image/webp') {
+      finalBlob = await toBlob(canvas, 'image/webp', quality);
+      if (finalBlob) targetMime = 'image/webp';
+    }
+    if (!finalBlob && targetMime !== 'image/jpeg') {
+      if (!getHasAlpha() && ctx) {
+        ctx.globalCompositeOperation = 'destination-over';
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvasWidth, canvasHeight);
+        ctx.globalCompositeOperation = 'source-over';
       }
+      finalBlob = await toBlob(canvas, 'image/jpeg', quality);
+      if (finalBlob) targetMime = 'image/jpeg';
     }
 
-    // If still larger than original and not already JPEG, try JPEG once
-    if ((!finalBlob || finalBlob.size >= originalSize) && targetMime !== 'image/jpeg') {
-      const hasAlpha = targetMime === 'image/png' ? checkSourceAlpha(createCanvas, source) : false;
-      if (!hasAlpha) {
-        releaseCanvas(canvas);
-        canvas = renderToCanvas(createCanvas, source, canvasWidth, canvasHeight, true).canvas;
-        const jpegBlob = await toBlob(canvas, 'image/jpeg', quality);
-        if (jpegBlob && (!finalBlob || jpegBlob.size < finalBlob.size)) {
-          finalBlob = jpegBlob;
-          targetMime = 'image/jpeg';
-        }
-      }
-    }
-
-    // If STILL larger than original, try up to 2 lower WebP qualities (avoid AVIF retries)
-    if (finalBlob && finalBlob.size >= originalSize && requestedMime !== 'image/avif') {
-      const retryQualities = [Math.min(quality, 0.60), 0.35].filter((q, idx, arr) => q < quality && arr.indexOf(q) === idx);
-      for (const q of retryQualities) {
-        const smallerWebp = await toBlob(canvas, 'image/webp', q);
-        if (smallerWebp && smallerWebp.size < originalSize) {
-          finalBlob = smallerWebp;
-          targetMime = 'image/webp';
-          break;
-        }
-      }
-    }
-
+    // Never return a file larger than the original (when keeping the same format)
     let compressedBlob = finalBlob;
     let compressedSize = finalBlob ? finalBlob.size : originalSize;
     if (compressedSize >= originalSize && originalBlob) {

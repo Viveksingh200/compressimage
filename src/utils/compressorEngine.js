@@ -3,7 +3,7 @@
  * Runs off the main UI thread using a Web Worker + OffscreenCanvas when supported,
  * with a seamless main-thread HTML5 Canvas fallback.
  */
-import { compressWithAdapter } from './compressorCore.js';
+import { compressWithAdapter, probeWithAdapter } from './compressorCore.js';
 
 let workerInstance = null;
 let workerSupported = null;
@@ -173,29 +173,77 @@ export async function compressSingleImage(imageItem, options = {}) {
   };
 }
 
-/**
- * Fast single-pass size estimate (no retry loops, no object URL allocation).
- * Runs in the Web Worker to avoid blocking the UI thread.
- */
-export async function probeImageSize(imageItem, options = {}) {
-  if (!imageItem || !imageItem.file) return null;
-
-  if (canUseWorker()) {
-    try {
-      return await runWorkerTask('probe', {
-        blob: imageItem.file,
-        originalType: imageItem.type || imageItem.file.type || 'image/jpeg',
-        originalSize: imageItem.originalSize || imageItem.file.size,
-        options,
-      });
-    } catch (_) {
-      return null;
-    }
+async function runProbeOnMainThread(payload) {
+  const srcUrl = payload.blob ? URL.createObjectURL(payload.blob) : '';
+  if (!srcUrl) return null;
+  try {
+    const img = await loadImage(srcUrl);
+    return await probeWithAdapter({
+      source: img,
+      srcWidth: img.naturalWidth || img.width,
+      srcHeight: img.naturalHeight || img.height,
+      originalType: payload.originalType,
+      originalSize: payload.originalSize,
+      originalBlob: payload.blob,
+      options: payload.options,
+      createCanvas: createDomCanvas,
+      toBlob: domCanvasToBlob,
+    });
+  } catch (err) {
+    console.warn('Main-thread probe failed:', err?.message || err);
+    return null;
+  } finally {
+    URL.revokeObjectURL(srcUrl);
   }
+}
 
-  // On browsers without OffscreenCanvas workers, skip heavy main-thread probing
-  // and let the UI fall back to its instant mathematical estimate.
-  return null;
+let probeInFlight = false;
+let latestQueuedProbe = null;
+
+function flushNextProbe() {
+  if (probeInFlight || !latestQueuedProbe) return;
+  const { payload, resolve } = latestQueuedProbe;
+  latestQueuedProbe = null;
+  probeInFlight = true;
+
+  const taskPromise = canUseWorker()
+    ? runWorkerTask('probe', payload).catch((err) => {
+        console.warn('Worker probe failed, falling back to main thread:', err?.message || err);
+        return runProbeOnMainThread(payload);
+      })
+    : runProbeOnMainThread(payload);
+
+  taskPromise
+    .then((result) => resolve(result))
+    .catch(() => resolve(null))
+    .finally(() => {
+      probeInFlight = false;
+      flushNextProbe();
+    });
+}
+
+/**
+ * Accurate size probe running off-thread in the Web Worker (with main-thread fallback).
+ * Coalesces rapid slider drags so only the latest position executes once the encoder is free.
+ */
+export function probeImageSize(imageItem, options = {}) {
+  if (!imageItem || !imageItem.file) return Promise.resolve(null);
+
+  const payload = {
+    blob: imageItem.file,
+    originalType: imageItem.type || imageItem.file.type || 'image/jpeg',
+    originalSize: imageItem.originalSize || imageItem.file.size,
+    options,
+  };
+
+  return new Promise((resolve) => {
+    // If an older probe is still waiting in the slot, drop it immediately
+    if (latestQueuedProbe) {
+      latestQueuedProbe.resolve(null);
+    }
+    latestQueuedProbe = { payload, resolve };
+    flushNextProbe();
+  });
 }
 
 /**

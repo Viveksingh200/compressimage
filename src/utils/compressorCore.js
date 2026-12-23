@@ -276,15 +276,49 @@ export async function compressWithAdapter({
     const targetBytes = Math.round(targetSizeKB * 1024);
     const effectiveMaxBytes = Math.min(targetBytes, originalSize);
 
+    // Fast path: original already fits target size with no resizing or format change requested
+    const noResizeRequested =
+      scalePercent >= 100 &&
+      (!maxWidth || srcWidth <= maxWidth) &&
+      (!maxHeight || srcHeight <= maxHeight);
+    const noFormatChangeRequested = format === 'original' || requestedMime === originalType;
+    if (originalBlob && originalSize <= targetBytes && noResizeRequested && noFormatChangeRequested) {
+      return {
+        compressedBlob: originalBlob,
+        compressedSize: originalSize,
+        savedBytes: 0,
+        savedPercent: 0,
+        width: srcWidth,
+        height: srcHeight,
+        qualityUsed: 100,
+        outputFormat: requestedMime.split('/')[1].toUpperCase().replace('JPEG', 'JPG'),
+        status: 'success',
+      };
+    }
+
     // For PNG/AVIF target-size mode, use WebP so quality fitting works fast and accurately
-    let targetMime = requestedMime === 'image/png' || requestedMime === 'image/avif' ? 'image/webp' : requestedMime;
+    const targetMime =
+      requestedMime === 'image/png' || requestedMime === 'image/avif' ? 'image/webp' : requestedMime;
 
     let currentWidth = canvasWidth;
     let currentHeight = canvasHeight;
+
+    // Pre-cap extreme resolutions to a generous pixel budget based on targetBytes.
+    // Avoids wasting seconds trying to cram 12MP–48MP photos into 50KB/100KB/200KB.
+    const minBytesPerPixel = targetMime === 'image/webp' ? 0.025 : 0.035;
+    const maxPixels = Math.max(256 * 256, Math.round(effectiveMaxBytes / minBytesPerPixel));
+    const currentPixels = currentWidth * currentHeight;
+    if (currentPixels > maxPixels) {
+      const pixelScale = Math.sqrt(maxPixels / currentPixels);
+      currentWidth = Math.max(16, Math.round(currentWidth * pixelScale));
+      currentHeight = Math.max(16, Math.round(currentHeight * pixelScale));
+    }
+
     let bestBlob = null;
     let bestQuality = 0.85;
+    const minUsableQ = 0.08;
 
-    // Up to 4 dimension scaling passes if resolution is huge
+    // Up to 4 passes with immediate floor check + proportional jump-scaling
     for (let pass = 0; pass < 4; pass++) {
       const { canvas: workCanvas } = renderToCanvas(
         createCanvas,
@@ -294,47 +328,70 @@ export async function compressWithAdapter({
         targetMime === 'image/jpeg'
       );
 
+      let floorBlobSize = 0;
       try {
-        let minQ = 0.02;
-        let maxQ = 0.99;
-        let iterations = 0;
-        const maxIterations = 7;
+        // 1. Fast floor check: discover in 1 encode whether this resolution can fit targetBytes
+        const floorBlob = await toBlob(workCanvas, targetMime, minUsableQ);
+        if (!floorBlob) break;
+        floorBlobSize = floorBlob.size;
 
-        while (minQ <= maxQ && iterations < maxIterations) {
-          iterations++;
-          const midQ = (minQ + maxQ) / 2;
-          const testBlob = await toBlob(workCanvas, targetMime, midQ);
-
-          if (!testBlob) break;
-
-          if (testBlob.size <= effectiveMaxBytes) {
-            bestBlob = testBlob;
-            bestQuality = midQ;
-            // Early exit once within 8% of target size (we pad exact bytes below if needed)
-            if (testBlob.size >= effectiveMaxBytes * 0.92 || maxQ - minQ < 0.03) {
-              break;
+        if (floorBlob.size > effectiveMaxBytes) {
+          if (pass === 3) {
+            const emergencyBlob = await toBlob(workCanvas, targetMime, 0.02);
+            if (emergencyBlob) {
+              bestBlob = emergencyBlob;
+              bestQuality = 0.02;
             }
-            minQ = midQ + 0.015;
-          } else {
-            maxQ = midQ - 0.015;
           }
-        }
+          // Otherwise skip binary search completely and jump-scale down below
+        } else {
+          bestBlob = floorBlob;
+          bestQuality = minUsableQ;
 
-        if (bestBlob && bestBlob.size <= effectiveMaxBytes) {
-          break;
-        }
+          // If already within 12% of target, no need to search higher
+          if (floorBlob.size < effectiveMaxBytes * 0.88) {
+            let minQ = minUsableQ;
+            let maxQ = 0.95;
+            // Smart initial guess using ratio of floor size to target budget
+            let nextQ = Math.min(
+              maxQ,
+              Math.max(minQ + 0.04, 0.95 - (floorBlob.size / effectiveMaxBytes) * 0.82)
+            );
 
-        // Last pass fallback: grab a low-quality blob before finishing
-        if (pass === 3 && !bestBlob) {
-          bestBlob = await toBlob(workCanvas, targetMime, 0.1);
-          bestQuality = 0.1;
+            for (let iter = 0; iter < 5 && minQ <= maxQ; iter++) {
+              const testBlob = await toBlob(workCanvas, targetMime, nextQ);
+              if (!testBlob) break;
+
+              if (testBlob.size <= effectiveMaxBytes) {
+                bestBlob = testBlob;
+                bestQuality = nextQ;
+                if (testBlob.size >= effectiveMaxBytes * 0.90 || maxQ - minQ < 0.04) {
+                  break;
+                }
+                minQ = nextQ + 0.02;
+              } else {
+                maxQ = nextQ - 0.02;
+                if (maxQ - minQ < 0.04) break;
+              }
+
+              nextQ = (minQ + maxQ) / 2;
+            }
+          }
         }
       } finally {
         releaseCanvas(workCanvas);
       }
 
-      currentWidth = Math.max(16, Math.round(currentWidth * 0.80));
-      currentHeight = Math.max(16, Math.round(currentHeight * 0.80));
+      if ((bestBlob && bestBlob.size <= effectiveMaxBytes) || pass === 3) {
+        break;
+      }
+
+      // Proportional jump-scale so we reach the right resolution in 1–2 passes instead of 4
+      const overshootRatio =
+        floorBlobSize > 0 ? Math.sqrt(effectiveMaxBytes / floorBlobSize) * 0.88 : 0.70;
+      const scaleFactor = Math.max(0.35, Math.min(0.80, overshootRatio));
+      currentWidth = Math.max(16, Math.round(currentWidth * scaleFactor));
+      currentHeight = Math.max(16, Math.round(currentHeight * scaleFactor));
     }
 
     if (bestBlob && originalSize >= targetBytes && bestBlob.size < targetBytes) {

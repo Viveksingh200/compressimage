@@ -243,11 +243,13 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
           return;
         }
 
-        // Revoke any previous compressed URL for this item before storing the new one
+        // Revoke any previous compressed URL outside the updater (safe under React StrictMode)
+        const prevItem = filesRef.current.find((f) => f.id === current.id);
+        if (prevItem) revokeItemUrls(prevItem, false);
+
         setFiles((prev) =>
           prev.map((f) => {
             if (f.id !== current.id) return f;
-            revokeItemUrls(f, false);
             return {
               ...f,
               ...compressedResult,

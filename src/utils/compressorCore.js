@@ -101,7 +101,8 @@ function checkSourceAlpha(createCanvas, source) {
 
 /**
  * Pad a JPEG Uint8Array to an exact target byte length using one or more valid COM markers (0xFF 0xFE).
- * Splits large gaps into segments <= 65535 bytes so the 16-bit marker length never overflows.
+ * Splits large gaps into segments <= 65535 bytes so the 16-bit marker length never overflows,
+ * and keeps APP0 (JFIF) immediately after SOI when present for strict decoder compatibility.
  */
 export function padJpegToExactSize(uint8Array, targetBytes) {
   const currentSize = uint8Array.length;
@@ -112,6 +113,21 @@ export function padJpegToExactSize(uint8Array, targetBytes) {
     const newBuf = new Uint8Array(targetBytes);
     newBuf.set(uint8Array);
     return newBuf;
+  }
+
+  // Keep JFIF APP0 (0xFF 0xE0) immediately after SOI (0xFF 0xD8) when present
+  let insertOffset = 2;
+  if (
+    uint8Array.length >= 6 &&
+    uint8Array[0] === 0xFF &&
+    uint8Array[1] === 0xD8 &&
+    uint8Array[2] === 0xFF &&
+    uint8Array[3] === 0xE0
+  ) {
+    const app0Len = (uint8Array[4] << 8) | uint8Array[5];
+    if (4 + app0Len < uint8Array.length) {
+      insertOffset = 4 + app0Len;
+    }
   }
 
   const chunks = [];
@@ -133,60 +149,145 @@ export function padJpegToExactSize(uint8Array, targetBytes) {
   }
 
   const newBuf = new Uint8Array(targetBytes);
-  newBuf[0] = uint8Array[0]; // 0xFF
-  newBuf[1] = uint8Array[1]; // 0xD8
+  newBuf.set(uint8Array.subarray(0, insertOffset), 0);
 
-  let offset = 2;
+  let offset = insertOffset;
   for (const seg of chunks) {
     newBuf.set(seg, offset);
     offset += seg.length;
   }
 
   // Copy remainder of the original JPEG
-  newBuf.set(uint8Array.subarray(2), offset);
+  newBuf.set(uint8Array.subarray(insertOffset), offset);
   return newBuf;
 }
 
+function getWebpDimensionsFromChunk(uint8Array) {
+  if (uint8Array.length < 30) return null;
+  const f0 = String.fromCharCode(uint8Array[12], uint8Array[13], uint8Array[14], uint8Array[15]);
+  if (f0 === 'VP8X') {
+    const w = (uint8Array[24] | (uint8Array[25] << 8) | (uint8Array[26] << 16)) + 1;
+    const h = (uint8Array[27] | (uint8Array[28] << 8) | (uint8Array[29] << 16)) + 1;
+    return { width: w, height: h, flags: uint8Array[20], isExtended: true };
+  }
+  if (f0 === 'VP8 ') {
+    // Keyframe start code 0x9D 0x01 0x2A at payload offset 3..5 (file offset 23..25)
+    if (
+      uint8Array[23] === 0x9D &&
+      uint8Array[24] === 0x01 &&
+      uint8Array[25] === 0x2A
+    ) {
+      const w = (uint8Array[26] | (uint8Array[27] << 8)) & 0x3FFF;
+      const h = (uint8Array[28] | (uint8Array[29] << 8)) & 0x3FFF;
+      return { width: w, height: h, flags: 0, isExtended: false };
+    }
+  }
+  if (f0 === 'VP8L') {
+    // Signature 0x2F at payload offset 0 (file offset 20)
+    if (uint8Array[20] === 0x2F) {
+      const word =
+        uint8Array[21] |
+        (uint8Array[22] << 8) |
+        (uint8Array[23] << 16) |
+        (uint8Array[24] << 24);
+      const w = (word & 0x3FFF) + 1;
+      const h = ((word >> 14) & 0x3FFF) + 1;
+      const hasAlpha = (word >>> 28) & 1;
+      return { width: w, height: h, flags: hasAlpha ? 0x10 : 0, isExtended: false };
+    }
+  }
+  return null;
+}
+
 /**
- * Pad a WebP Uint8Array to an exact target byte length using an EXIF chunk.
+ * Pad a WebP Uint8Array to an exact target byte length using a spec-compliant
+ * VP8X extended container + even-aligned XMP metadata chunk so browsers and
+ * image viewers always decode it cleanly.
  */
 export function padWebpToExactSize(uint8Array, targetBytes) {
   const currentSize = uint8Array.length;
   if (currentSize >= targetBytes) return uint8Array;
-  const needed = targetBytes - currentSize;
 
   const isRiff =
+    uint8Array.length >= 20 &&
     uint8Array[0] === 0x52 &&
     uint8Array[1] === 0x49 &&
     uint8Array[2] === 0x46 &&
-    uint8Array[3] === 0x46;
+    uint8Array[3] === 0x46 &&
+    uint8Array[8] === 0x57 &&
+    uint8Array[9] === 0x45 &&
+    uint8Array[10] === 0x42 &&
+    uint8Array[11] === 0x50;
 
-  if (!isRiff || needed < 8) {
-    const newBuf = new Uint8Array(targetBytes);
-    newBuf.set(uint8Array);
-    return newBuf;
+  if (!isRiff) {
+    return uint8Array;
   }
 
-  const newBuf = new Uint8Array(targetBytes);
-  newBuf.set(uint8Array);
+  const info = getWebpDimensionsFromChunk(uint8Array);
+  if (!info || info.width < 1 || info.height < 1 || currentSize % 2 !== 0) {
+    return uint8Array;
+  }
 
-  // Append EXIF chunk at the end of the WebP file
-  const chunkOffset = currentSize;
-  newBuf[chunkOffset] = 0x45;     // E
-  newBuf[chunkOffset + 1] = 0x58; // X
-  newBuf[chunkOffset + 2] = 0x49; // I
-  newBuf[chunkOffset + 3] = 0x46; // F
+  // RIFF containers must end on an even byte boundary when all chunks are even-aligned.
+  const alignedTarget = targetBytes % 2 === 0 ? targetBytes : targetBytes - 1;
+  const vp8xOverhead = info.isExtended ? 0 : 18; // 8-byte chunk header + 10-byte VP8X payload
+  const baseLen = currentSize + vp8xOverhead;
+  const availForXmp = alignedTarget - baseLen;
 
-  const chunkSize = needed - 8;
-  newBuf[chunkOffset + 4] = chunkSize & 0xFF;
-  newBuf[chunkOffset + 5] = (chunkSize >> 8) & 0xFF;
-  newBuf[chunkOffset + 6] = (chunkSize >> 16) & 0xFF;
-  newBuf[chunkOffset + 7] = (chunkSize >> 24) & 0xFF;
+  // Need at least 8 bytes for the 'XMP ' chunk header. If gap is too small, return valid unpadded WebP.
+  if (availForXmp < 8) {
+    return uint8Array;
+  }
 
-  // Uint8Array is already zero-initialized, so no loop needed.
+  const newBuf = new Uint8Array(alignedTarget);
+  // Copy RIFF....WEBP header
+  newBuf.set(uint8Array.subarray(0, 12), 0);
 
-  // Update RIFF file size at offset 4..7 (FileSize - 8)
-  const riffSize = targetBytes - 8;
+  let copyDst = 12;
+  if (info.isExtended) {
+    newBuf.set(uint8Array.subarray(12), 12);
+    // Set XMP flag (bit 2 = 0x04) on existing VP8X chunk
+    newBuf[20] = info.flags | 0x04;
+    copyDst = currentSize;
+  } else {
+    // Insert a valid 10-byte VP8X chunk right after WEBP
+    newBuf[12] = 0x56; // V
+    newBuf[13] = 0x50; // P
+    newBuf[14] = 0x38; // 8
+    newBuf[15] = 0x58; // X
+    newBuf[16] = 10;   // payload size = 10 (LE uint32)
+    newBuf[17] = 0;
+    newBuf[18] = 0;
+    newBuf[19] = 0;
+    newBuf[20] = info.flags | 0x04; // preserve alpha flag if any + enable XMP
+    // bytes 21..23 reserved (0)
+    const wm1 = info.width - 1;
+    const hm1 = info.height - 1;
+    newBuf[24] = wm1 & 0xFF;
+    newBuf[25] = (wm1 >> 8) & 0xFF;
+    newBuf[26] = (wm1 >> 16) & 0xFF;
+    newBuf[27] = hm1 & 0xFF;
+    newBuf[28] = (hm1 >> 8) & 0xFF;
+    newBuf[29] = (hm1 >> 16) & 0xFF;
+    // Copy original chunks (VP8 / VP8L ...)
+    newBuf.set(uint8Array.subarray(12), 30);
+    copyDst = baseLen;
+  }
+
+  // Append valid even-aligned 'XMP ' chunk filled with UTF-8 spaces (0x20)
+  const xmpSize = availForXmp - 8;
+  newBuf[copyDst] = 0x58;     // X
+  newBuf[copyDst + 1] = 0x4D; // M
+  newBuf[copyDst + 2] = 0x50; // P
+  newBuf[copyDst + 3] = 0x20; // ' '
+  newBuf[copyDst + 4] = xmpSize & 0xFF;
+  newBuf[copyDst + 5] = (xmpSize >> 8) & 0xFF;
+  newBuf[copyDst + 6] = (xmpSize >> 16) & 0xFF;
+  newBuf[copyDst + 7] = (xmpSize >> 24) & 0xFF;
+  newBuf.fill(0x20, copyDst + 8, copyDst + 8 + xmpSize);
+
+  // Update RIFF file size at offset 4..7 (totalBytes - 8)
+  const riffSize = alignedTarget - 8;
   newBuf[4] = riffSize & 0xFF;
   newBuf[5] = (riffSize >> 8) & 0xFF;
   newBuf[6] = (riffSize >> 16) & 0xFF;

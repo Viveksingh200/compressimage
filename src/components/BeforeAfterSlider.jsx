@@ -1,7 +1,19 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Eye, X } from 'lucide-react';
 
 export default function BeforeAfterSlider({ originalUrl, compressedUrl, fileName, onClose }) {
+  const [imgSrc, setImgSrc] = useState(compressedUrl || originalUrl);
+
+  useEffect(() => {
+    setImgSrc(compressedUrl || originalUrl);
+  }, [compressedUrl, originalUrl]);
+
+  const handleImgError = () => {
+    if (originalUrl && imgSrc !== originalUrl) {
+      setImgSrc(originalUrl);
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-surface-900/70 dark:bg-black/80 backdrop-blur-xs p-3 sm:p-4 animate-fade-in">
       <div className="bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 rounded-2xl shadow-modal max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden transition-colors">
@@ -29,7 +41,8 @@ export default function BeforeAfterSlider({ originalUrl, compressedUrl, fileName
         {/* Clean Compressed Image Preview Area */}
         <div className="p-3 sm:p-6 flex-1 flex flex-col items-center justify-center bg-surface-100 dark:bg-[#0b0f19] min-h-[220px] sm:min-h-[360px] overflow-auto">
           <img 
-            src={compressedUrl || originalUrl} 
+            src={imgSrc} 
+            onError={handleImgError}
             alt={fileName}
             className="max-h-[65vh] sm:max-h-[480px] w-full object-contain block rounded-lg shadow-sm"
           />

@@ -12,4 +12,12 @@ export default defineConfig({
       applyBaseStyles: false,
     }),
   ],
+  vite: {
+    optimizeDeps: {
+      exclude: ['@jsquash/avif'],
+    },
+    worker: {
+      format: 'es',
+    },
+  },
 });

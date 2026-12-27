@@ -223,18 +223,22 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
       );
 
       try {
-        // In targetSize mode use presetKb; in Custom Quality mode derive exact target KB
-        // from the quality slider (where 80% = exactly 50% / half of the original image size).
+        // Per-image overrides take priority when more than 1 image is uploaded
+        const fileQuality = current.customQuality ?? quality;
+        const fileScale = current.customScalePercent ?? scalePercent;
+        const usePerFileQuality = current.customQuality != null;
+        // In targetSize mode use presetKb (unless overridden); in Custom Quality mode derive
+        // exact target KB from the quality slider (where 80% = exactly 50% / half of original size).
         const targetKbForFile =
-          mode === 'targetSize'
+          !usePerFileQuality && mode === 'targetSize'
             ? presetKb
-            : getQualityTargetBytes(current.originalSize || 0, quality) / 1024;
+            : getQualityTargetBytes(current.originalSize || 0, fileQuality) / 1024;
 
         const compressedResult = await compressSingleImage(current, {
           targetSizeKB: targetKbForFile,
-          quality: quality / 100,
+          quality: fileQuality / 100,
           format,
-          scalePercent,
+          scalePercent: fileScale,
         });
 
         if (isCancelledRef.current) {
@@ -305,7 +309,36 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
     setProgress(0);
   };
 
+  const updateFileSettings = (id, patch) => {
+    const target = filesRef.current.find((f) => f.id === id);
+    if (target && target.status === 'success') {
+      revokeItemUrls(target, false);
+    }
+    setProgress(0);
+    setFiles((prev) =>
+      prev.map((f) => {
+        if (f.id !== id) return f;
+        const updated = { ...f, ...patch };
+        if (f.status === 'success') {
+          return {
+            ...updated,
+            status: 'pending',
+            compressedBlob: null,
+            compressedSize: null,
+            compressedUrl: null,
+          };
+        }
+        return updated;
+      })
+    );
+  };
+
+  const resetFileSettings = (id) => {
+    updateFileSettings(id, { customQuality: null, customScalePercent: null });
+  };
+
   // Compute exact Expected Output Size (0ms live!) for loaded files:
+  // - per-image customQuality override (when set via card dropdown)
   // - targetSize mode: capped at presetKb
   // - quality mode: 80% quality = exactly 50% (half) of original image size, scaling smoothly across 5%–95%
   const calculateEstimate = (file) => {
@@ -326,10 +359,11 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
       };
     }
 
+    const usePerFileQuality = file.customQuality != null;
     const estBytes =
-      mode === 'targetSize'
+      !usePerFileQuality && mode === 'targetSize'
         ? Math.min(fileOriginalSize, presetKb * 1024)
-        : getQualityTargetBytes(fileOriginalSize, quality);
+        : getQualityTargetBytes(fileOriginalSize, usePerFileQuality ? file.customQuality : quality);
     const estSaved = Math.max(0, fileOriginalSize - estBytes);
     const estPercent = fileOriginalSize > 0 ? Math.round((estSaved / fileOriginalSize) * 100) : 0;
     return {
@@ -608,14 +642,14 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                 ) : (
                   <>
                     <p className="font-bold text-surface-900 dark:text-white text-xs sm:text-base flex flex-wrap items-center gap-1 md:gap-1.5">
-                      <span>Original Size: <span className="text-surface-600 dark:text-surface-400 font-semibold">{formatBytes(totalOriginalSize)}</span> → Expected Output:</span>
+                      <span>Original Size: <span className="text-surface-600 dark:text-surface-400 font-semibold">{formatBytes(totalOriginalSize)}</span> → Output:</span>
                       <span className="text-brand-600 dark:text-brand-400 font-extrabold tabular-nums">
                         {formatBytes(totalEstimatedOutputBytes)}
                       </span>
                     </p>
-                    <p className="text-xs sm:text-sm text-surface-600 dark:text-surface-400 tabular-nums">
+                    {/* <p className="text-xs sm:text-sm text-surface-600 dark:text-surface-400 tabular-nums">
                       You will save <strong className="text-success-600 dark:text-success font-bold">{formatBytes(totalEstimatedSavedBytes)}</strong> ({totalEstimatedSavedPercent}% smaller)
-                    </p>
+                    </p> */}
                   </>
                 )}
                 <p className="text-xs sm:text-sm text-surface-600 dark:text-surface-400 font-semibold mt-0.5">
@@ -674,7 +708,12 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                 <FileCard 
                   key={file.id} 
                   item={fileWithEstimate} 
-                  onRemove={removeFile} 
+                  onRemove={removeFile}
+                  showPerImageControls={files.length > 1}
+                  globalQuality={quality}
+                  globalScalePercent={scalePercent}
+                  onUpdateSettings={updateFileSettings}
+                  onResetSettings={resetFileSettings}
                 />
               );
             })}
@@ -698,7 +737,7 @@ export default function CompressionApp({ initialPreset = 'custom', initialFormat
                     }
                   </h4>
                   <p className="text-xs text-surface-600 dark:text-surface-300 mt-0.5">
-                    Original <span className="line-through">{formatBytes(totalOriginalSize)}</span> → Final Output <strong className="text-surface-900 dark:text-white font-bold">{formatBytes(totalCompressedSize)}</strong> (Saved <strong className="text-success-600 dark:text-success font-bold">{formatBytes(totalSavedBytes)}</strong> / {totalSavedPercent}% smaller)
+                    Original <span className="line-through">{formatBytes(totalOriginalSize)}</span> → Final Output <strong className="text-surface-900 dark:text-white font-bold">{formatBytes(totalCompressedSize)}</strong>
                   </p>
                 </div>
               </div>

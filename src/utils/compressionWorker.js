@@ -5,6 +5,10 @@ function createOffscreenCanvas(width, height) {
 }
 
 async function offscreenToBlob(canvas, type, quality) {
+  if (type === 'image/avif') {
+    const { encodeCanvasToAvif } = await import('./avifEncoder.js');
+    return await encodeCanvasToAvif(canvas, quality);
+  }
   try {
     return await canvas.convertToBlob({ type, quality });
   } catch (_) {

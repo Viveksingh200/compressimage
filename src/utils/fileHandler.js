@@ -57,13 +57,22 @@ export async function processInputFiles(fileList) {
         console.error("Error unzipping file:", err);
       }
     } else if (SUPPORTED_IMAGE_EXTENSIONS.test(file.name) || file.type.startsWith('image/')) {
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const inferredMime =
+        ext === 'png'
+          ? 'image/png'
+          : ext === 'webp'
+          ? 'image/webp'
+          : ext === 'avif'
+          ? 'image/avif'
+          : 'image/jpeg';
       const previewUrl = URL.createObjectURL(file);
       processed.push({
         id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         file,
         name: file.name,
         originalSize: file.size,
-        type: file.type || 'image/jpeg',
+        type: file.type || inferredMime,
         previewUrl,
         status: 'pending',
         isFromZip: false

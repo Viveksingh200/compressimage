@@ -79,7 +79,11 @@ function createDomCanvas(width, height) {
   return canvas;
 }
 
-function domCanvasToBlob(canvas, type, quality) {
+async function domCanvasToBlob(canvas, type, quality) {
+  if (type === 'image/avif') {
+    const { encodeCanvasToAvif } = await import('./avifEncoder.js');
+    return await encodeCanvasToAvif(canvas, quality);
+  }
   return new Promise((resolve) => {
     try {
       canvas.toBlob((blob) => resolve(blob), type, quality);

@@ -296,8 +296,88 @@ export function padWebpToExactSize(uint8Array, targetBytes) {
   return newBuf;
 }
 
+let crc32Table = null;
+function crc32(bytes, start = 0, end = bytes.length) {
+  if (!crc32Table) {
+    crc32Table = new Uint32Array(256);
+    for (let i = 0; i < 256; i++) {
+      let c = i;
+      for (let k = 0; k < 8; k++) {
+        c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+      }
+      crc32Table[i] = c >>> 0;
+    }
+  }
+  let crc = 0xFFFFFFFF;
+  for (let i = start; i < end; i++) {
+    crc = crc32Table[(crc ^ bytes[i]) & 0xFF] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
 /**
- * Ensure exact byte matching for any target size blob.
+ * Pad a PNG Uint8Array to an exact target byte length using a valid tEXt chunk
+ * inserted immediately before IEND (with valid CRC32).
+ */
+export function padPngToExactSize(uint8Array, targetBytes) {
+  const currentSize = uint8Array.length;
+  if (currentSize >= targetBytes) return uint8Array;
+  const needed = targetBytes - currentSize;
+
+  // Verify PNG signature and 12-byte trailing IEND chunk
+  const isPng =
+    currentSize >= 24 &&
+    uint8Array[0] === 0x89 &&
+    uint8Array[1] === 0x50 &&
+    uint8Array[2] === 0x4E &&
+    uint8Array[3] === 0x47 &&
+    uint8Array[currentSize - 8] === 0x49 && // I
+    uint8Array[currentSize - 7] === 0x45 && // E
+    uint8Array[currentSize - 6] === 0x4E && // N
+    uint8Array[currentSize - 5] === 0x44;   // D
+
+  // Minimum tEXt chunk: 4 len + 4 type + 8 ("Comment\0") + 4 CRC = 20 bytes
+  if (!isPng || needed < 20) {
+    return uint8Array;
+  }
+
+  const iendOffset = currentSize - 12;
+  const dataLen = needed - 12; // excludes 4 len + 4 type + 4 CRC
+  const newBuf = new Uint8Array(targetBytes);
+  newBuf.set(uint8Array.subarray(0, iendOffset), 0);
+
+  // Length (big-endian uint32)
+  newBuf[iendOffset] = (dataLen >>> 24) & 0xFF;
+  newBuf[iendOffset + 1] = (dataLen >>> 16) & 0xFF;
+  newBuf[iendOffset + 2] = (dataLen >>> 8) & 0xFF;
+  newBuf[iendOffset + 3] = dataLen & 0xFF;
+
+  // Type 'tEXt'
+  newBuf[iendOffset + 4] = 0x74;
+  newBuf[iendOffset + 5] = 0x45;
+  newBuf[iendOffset + 6] = 0x58;
+  newBuf[iendOffset + 7] = 0x74;
+
+  // Keyword "Comment\0" + ASCII spaces
+  const kw = [0x43, 0x6F, 0x6D, 0x6D, 0x65, 0x6E, 0x74, 0x00];
+  newBuf.set(kw, iendOffset + 8);
+  newBuf.fill(0x20, iendOffset + 8 + kw.length, iendOffset + 8 + dataLen);
+
+  // CRC32 over type + data
+  const crc = crc32(newBuf, iendOffset + 4, iendOffset + 8 + dataLen);
+  const crcOff = iendOffset + 8 + dataLen;
+  newBuf[crcOff] = (crc >>> 24) & 0xFF;
+  newBuf[crcOff + 1] = (crc >>> 16) & 0xFF;
+  newBuf[crcOff + 2] = (crc >>> 8) & 0xFF;
+  newBuf[crcOff + 3] = crc & 0xFF;
+
+  // Trailing IEND chunk
+  newBuf.set(uint8Array.subarray(iendOffset), crcOff + 4);
+  return newBuf;
+}
+
+/**
+ * Ensure exact byte matching for any target size blob using valid format containers.
  */
 async function padBlobToExactTarget(blob, mimeType, targetBytes) {
   if (!blob || blob.size >= targetBytes) return blob;
@@ -305,7 +385,7 @@ async function padBlobToExactTarget(blob, mimeType, targetBytes) {
   try {
     const arrayBuffer = await blob.arrayBuffer();
     const uint8 = new Uint8Array(arrayBuffer);
-    let paddedUint8;
+    let paddedUint8 = uint8;
 
     if (mimeType === 'image/jpeg' || (uint8[0] === 0xFF && uint8[1] === 0xD8)) {
       paddedUint8 = padJpegToExactSize(uint8, targetBytes);
@@ -314,9 +394,11 @@ async function padBlobToExactTarget(blob, mimeType, targetBytes) {
       (uint8[0] === 0x52 && uint8[1] === 0x49 && uint8[2] === 0x46 && uint8[3] === 0x46)
     ) {
       paddedUint8 = padWebpToExactSize(uint8, targetBytes);
-    } else {
-      paddedUint8 = new Uint8Array(targetBytes);
-      paddedUint8.set(uint8);
+    } else if (
+      mimeType === 'image/png' ||
+      (uint8[0] === 0x89 && uint8[1] === 0x50 && uint8[2] === 0x4E && uint8[3] === 0x47)
+    ) {
+      paddedUint8 = padPngToExactSize(uint8, targetBytes);
     }
 
     return new Blob([paddedUint8], { type: blob.type || mimeType });
@@ -436,16 +518,23 @@ export async function compressWithAdapter({
       };
     }
 
-    // For PNG/AVIF target-size mode, use WebP so quality fitting works fast and accurately
-    const targetMime =
-      requestedMime === 'image/png' || requestedMime === 'image/avif' ? 'image/webp' : requestedMime;
+    // Always respect the requested format (including "Keep Original Format").
+    // Never silently convert PNG/AVIF to WebP.
+    let targetMime = requestedMime;
 
     let currentWidth = canvasWidth;
     let currentHeight = canvasHeight;
 
     // Pre-cap extreme resolutions to a generous pixel budget based on targetBytes.
-    // Avoids wasting seconds trying to cram 12MP–48MP photos into 50KB/100KB/200KB.
-    const minBytesPerPixel = targetMime === 'image/webp' ? 0.025 : 0.035;
+    // Avoids wasting seconds trying to cram 12MP–48MP photos into small KB targets.
+    const minBytesPerPixel =
+      targetMime === 'image/png'
+        ? 0.15
+        : targetMime === 'image/avif'
+        ? 0.02
+        : targetMime === 'image/webp'
+        ? 0.025
+        : 0.035;
     const maxPixels = Math.max(256 * 256, Math.round(effectiveMaxBytes / minBytesPerPixel));
     const currentPixels = currentWidth * currentHeight;
     if (currentPixels > maxPixels) {
@@ -470,51 +559,73 @@ export async function compressWithAdapter({
 
       let floorBlobSize = 0;
       try {
-        // 1. Fast floor check: discover in 1 encode whether this resolution can fit targetBytes
-        const floorBlob = await toBlob(workCanvas, targetMime, minUsableQ);
-        if (!floorBlob) break;
-        floorBlobSize = floorBlob.size;
-
-        if (floorBlob.size > effectiveMaxBytes) {
-          if (pass === 3) {
-            const emergencyBlob = await toBlob(workCanvas, targetMime, 0.02);
-            if (emergencyBlob) {
-              bestBlob = emergencyBlob;
-              bestQuality = 0.02;
-            }
+        if (targetMime === 'image/png') {
+          // PNG is lossless and ignores the quality parameter — fit by dimension scaling only
+          const pngBlob = await toBlob(workCanvas, 'image/png');
+          if (!pngBlob) break;
+          floorBlobSize = pngBlob.size;
+          if (pngBlob.size <= effectiveMaxBytes || pass === 3) {
+            bestBlob = pngBlob;
+            bestQuality = 1.0;
           }
-          // Otherwise skip binary search completely and jump-scale down below
         } else {
-          bestBlob = floorBlob;
-          bestQuality = minUsableQ;
+          // 1. Fast floor check: discover in 1 encode whether this resolution can fit targetBytes
+          let floorBlob = await toBlob(workCanvas, targetMime, minUsableQ);
 
-          // If already within 12% of target, no need to search higher
-          if (floorBlob.size < effectiveMaxBytes * 0.88) {
-            let minQ = minUsableQ;
-            let maxQ = 0.95;
-            // Smart initial guess using ratio of floor size to target budget
-            let nextQ = Math.min(
-              maxQ,
-              Math.max(minQ + 0.04, 0.95 - (floorBlob.size / effectiveMaxBytes) * 0.82)
-            );
+          // If the browser does not support encoding AVIF (returns null or silently exports PNG),
+          // only then fall back to WebP so compression still succeeds.
+          if (
+            targetMime === 'image/avif' &&
+            (!floorBlob || (floorBlob.type && floorBlob.type !== 'image/avif'))
+          ) {
+            targetMime = 'image/webp';
+            floorBlob = await toBlob(workCanvas, targetMime, minUsableQ);
+          }
 
-            for (let iter = 0; iter < 5 && minQ <= maxQ; iter++) {
-              const testBlob = await toBlob(workCanvas, targetMime, nextQ);
-              if (!testBlob) break;
+          if (!floorBlob) break;
+          floorBlobSize = floorBlob.size;
 
-              if (testBlob.size <= effectiveMaxBytes) {
-                bestBlob = testBlob;
-                bestQuality = nextQ;
-                if (testBlob.size >= effectiveMaxBytes * 0.90 || maxQ - minQ < 0.04) {
-                  break;
-                }
-                minQ = nextQ + 0.02;
-              } else {
-                maxQ = nextQ - 0.02;
-                if (maxQ - minQ < 0.04) break;
+          if (floorBlob.size > effectiveMaxBytes) {
+            if (pass === 3) {
+              const emergencyBlob = await toBlob(workCanvas, targetMime, 0.02);
+              if (emergencyBlob) {
+                bestBlob = emergencyBlob;
+                bestQuality = 0.02;
               }
+            }
+            // Otherwise skip binary search completely and jump-scale down below
+          } else {
+            bestBlob = floorBlob;
+            bestQuality = minUsableQ;
 
-              nextQ = (minQ + maxQ) / 2;
+            // If already within 12% of target, no need to search higher
+            if (floorBlob.size < effectiveMaxBytes * 0.88) {
+              let minQ = minUsableQ;
+              let maxQ = 0.95;
+              // Smart initial guess using ratio of floor size to target budget
+              let nextQ = Math.min(
+                maxQ,
+                Math.max(minQ + 0.04, 0.95 - (floorBlob.size / effectiveMaxBytes) * 0.82)
+              );
+
+              for (let iter = 0; iter < 5 && minQ <= maxQ; iter++) {
+                const testBlob = await toBlob(workCanvas, targetMime, nextQ);
+                if (!testBlob) break;
+
+                if (testBlob.size <= effectiveMaxBytes) {
+                  bestBlob = testBlob;
+                  bestQuality = nextQ;
+                  if (testBlob.size >= effectiveMaxBytes * 0.90 || maxQ - minQ < 0.04) {
+                    break;
+                  }
+                  minQ = nextQ + 0.02;
+                } else {
+                  maxQ = nextQ - 0.02;
+                  if (maxQ - minQ < 0.04) break;
+                }
+
+                nextQ = (minQ + maxQ) / 2;
+              }
             }
           }
         }
@@ -581,24 +692,16 @@ export async function compressWithAdapter({
     return cachedHasAlpha;
   };
 
-  if (requestedMime === 'image/png' && (quality < 0.99 || scalePercent < 100)) {
-    const hasAlpha = getHasAlpha();
-    targetMime = hasAlpha ? 'image/webp' : 'image/jpeg';
-    if (targetMime === 'image/jpeg' && ctx) {
-      ctx.globalCompositeOperation = 'destination-over';
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-      ctx.globalCompositeOperation = 'source-over';
-    }
-  }
-
   try {
-    // Use ONE consistent encoder across the entire 5%–95% quality range so output size
-    // changes smoothly and monotonically without sudden format/quality cliffs.
+    // Use ONE consistent encoder matching the requested format (never silently convert
+    // PNG/AVIF to WebP when Keep Original Format is selected).
     let finalBlob = await toBlob(canvas, targetMime, quality);
 
-    // Fallback ONLY if the browser cannot encode targetMime at all (returned null)
-    if (!finalBlob && targetMime !== 'image/webp') {
+    // Fallback ONLY if the browser cannot encode targetMime at all (returned null or wrong type for AVIF)
+    const avifUnsupported =
+      targetMime === 'image/avif' &&
+      (!finalBlob || (finalBlob.type && finalBlob.type !== 'image/avif'));
+    if ((!finalBlob || avifUnsupported) && targetMime !== 'image/webp') {
       finalBlob = await toBlob(canvas, 'image/webp', quality);
       if (finalBlob) targetMime = 'image/webp';
     }
@@ -621,7 +724,10 @@ export async function compressWithAdapter({
       compressedSize = originalSize;
     }
 
-    let outputFormatName = requestedMime.split('/')[1].toUpperCase();
+    const actualMime = compressedBlob?.type && VALID_MIMES.includes(compressedBlob.type)
+      ? compressedBlob.type
+      : targetMime;
+    let outputFormatName = actualMime.split('/')[1].toUpperCase();
     if (outputFormatName === 'JPEG') outputFormatName = 'JPG';
 
     const savedBytes = Math.max(0, originalSize - compressedSize);

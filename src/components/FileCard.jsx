@@ -1,10 +1,23 @@
 import React, { useState } from 'react';
-import { Download, Eye, Trash2, CheckCircle2, Loader2, FileArchive, Image as ImageIcon } from 'lucide-react';
+import { Download, Eye, Trash2, CheckCircle2, Loader2, FileArchive, Image as ImageIcon, SlidersHorizontal } from 'lucide-react';
 import { formatBytes } from '../utils/fileHandler';
 import BeforeAfterSlider from './BeforeAfterSlider';
 
-export default function FileCard({ item, onRemove }) {
+export default function FileCard({
+  item,
+  onRemove,
+  showPerImageControls = false,
+  globalQuality = 80,
+  globalScalePercent = 100,
+  onUpdateSettings,
+  onResetSettings,
+}) {
   const [showComparison, setShowComparison] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+
+  const effectiveQuality = item.customQuality ?? globalQuality;
+  const effectiveScale = item.customScalePercent ?? globalScalePercent;
+  const hasCustomSettings = item.customQuality != null || item.customScalePercent != null;
 
   const handleSingleDownload = () => {
     if (!item.compressedBlob) return;
@@ -33,7 +46,8 @@ export default function FileCard({ item, onRemove }) {
 
   return (
     <>
-      <div className="bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 transition-all hover:border-surface-300 dark:hover:border-surface-700 shadow-subtle animate-fade-in">
+      <div className="bg-white dark:bg-[#131b2e] border border-surface-200 dark:border-surface-800 rounded-xl p-3.5 sm:p-4 flex flex-col gap-3 transition-all hover:border-surface-300 dark:hover:border-surface-700 shadow-subtle animate-fade-in">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
         
         {/* Left: Thumbnail & Info */}
         <div className="flex items-center gap-3 sm:gap-3.5 min-w-0">
@@ -104,17 +118,17 @@ export default function FileCard({ item, onRemove }) {
           {item.status === 'success' && (
             <div className="flex flex-col items-start sm:items-end">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold text-surface-900 dark:text-white tabular-nums">
-                  {formatBytes(item.compressedSize)}
+                <span className="text-sm font-normal text-surface-900 dark:text-white tabular-nums">
+                 Output : {formatBytes(item.compressedSize)}
                 </span>
-                <span className="bg-success-50 dark:bg-emerald-950/40 text-success-600 dark:text-success border border-success/20 dark:border-emerald-800/40 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 whitespace-nowrap">
+                {/* <span className="bg-success-50 dark:bg-emerald-950/40 text-success-600 dark:text-success border border-success/20 dark:border-emerald-800/40 text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 whitespace-nowrap">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   {item.savedPercent}% saved
-                </span>
+                </span> */}
               </div>
-              <span className="text-xs text-surface-500 dark:text-surface-400 mt-0.5 font-medium tabular-nums">
+              {/* <span className="text-xs text-surface-500 dark:text-surface-400 mt-0.5 font-medium tabular-nums">
                 Saved {formatBytes(item.savedBytes)} (Quality: {item.qualityUsed}%)
-              </span>
+              </span> */}
             </div>
           )}
 
@@ -167,9 +181,29 @@ export default function FileCard({ item, onRemove }) {
               </>
             )}
 
+            {showPerImageControls && (
+              <button
+                type="button"
+                onClick={() => setShowSettings((prev) => !prev)}
+                className={`relative ml-auto sm:ml-0 p-2.5 sm:p-2 rounded-lg transition-colors flex-shrink-0 cursor-pointer ${
+                  showSettings || hasCustomSettings
+                    ? 'text-brand-600 dark:text-brand-400 bg-brand-50 dark:bg-brand-950/60 border border-brand-200 dark:border-brand-800'
+                    : 'text-surface-400 dark:text-surface-500 hover:text-brand-600 dark:hover:text-brand-400 hover:bg-surface-100 dark:hover:bg-surface-800'
+                }`}
+                title="Custom quality & resolution for this image"
+                aria-label="Toggle custom compression settings"
+                aria-expanded={showSettings}
+              >
+                <SlidersHorizontal className="w-4 h-4" />
+                {hasCustomSettings && (
+                  <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-brand-600 dark:bg-brand-400" />
+                )}
+              </button>
+            )}
+
             <button
               onClick={() => onRemove(item.id)}
-              className="ml-auto sm:ml-0 p-2.5 sm:p-2 text-surface-400 dark:text-surface-500 hover:text-danger hover:bg-danger-50 dark:hover:bg-danger-950/40 rounded-lg transition-colors flex-shrink-0"
+              className={`${showPerImageControls ? '' : 'ml-auto sm:ml-0 '}p-2.5 sm:p-2 text-surface-400 dark:text-surface-500 hover:text-danger hover:bg-danger-50 dark:hover:bg-danger-950/40 rounded-lg transition-colors flex-shrink-0`}
               title="Remove File"
               aria-label="Remove image"
             >
@@ -178,6 +212,58 @@ export default function FileCard({ item, onRemove }) {
           </div>
 
         </div>
+
+        </div>
+
+        {/* Per-Image Compression Quality & Resolution Scaling Dropdown (shown when > 1 image) */}
+        {showPerImageControls && showSettings && (
+          <div className="pt-3 border-t border-surface-100 dark:border-surface-800 animate-fade-in">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-5">
+              <div className="flex flex-col gap-1 sm:gap-1.5">
+                <label className="text-xs sm:text-sm font-semibold text-surface-700 dark:text-surface-300 flex justify-between">
+                  <span>Compression Quality</span>
+                  <span className="font-bold text-brand-600 dark:text-brand-400 tabular-nums">{effectiveQuality}%</span>
+                </label>
+                <input
+                  type="range"
+                  min="5"
+                  max="95"
+                  value={effectiveQuality}
+                  onChange={(e) => onUpdateSettings?.(item.id, { customQuality: Number(e.target.value) })}
+                  className="w-full my-auto"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1 sm:gap-1.5">
+                <label className="text-xs sm:text-sm font-semibold text-surface-700 dark:text-surface-300 flex justify-between">
+                  <span>Resolution Scaling</span>
+                  <span className="font-bold text-brand-600 dark:text-brand-400 tabular-nums">{effectiveScale}%</span>
+                </label>
+                <input
+                  type="range"
+                  min="20"
+                  max="100"
+                  step="5"
+                  value={effectiveScale}
+                  onChange={(e) => onUpdateSettings?.(item.id, { customScalePercent: Number(e.target.value) })}
+                  className="w-full my-auto"
+                />
+              </div>
+            </div>
+
+            {hasCustomSettings && (
+              <div className="flex justify-end mt-2">
+                <button
+                  type="button"
+                  onClick={() => onResetSettings?.(item.id)}
+                  className="text-xs font-semibold text-surface-500 dark:text-surface-400 hover:text-brand-600 dark:hover:text-brand-400 underline underline-offset-2 cursor-pointer"
+                >
+                  Reset to global settings
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
       </div>
 
